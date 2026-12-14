@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Klara · Göde</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Klara">
+<meta name="theme-color" content="#0e3a53">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* Klara · Göde iPhone-App · Stand 10.12.2026 · Version 3.1 · Andreas-Team (V2: Geräuschpegel, max. 30 s, Funkloch, Speichern · V3: Übergabe an Angebote (3.1: Fassung nur mit Kunden-Nr. für GitHub-Notweg), eigene Pflichtfragen aus dem Abgleich, Unterbrechen durch Sprechen)
+   Freihändiges Gespräch: einmal „Gespräch starten“ tippen, danach hört Klara zu, antwortet mit Stimme und hört wieder zu.
+   Sprache → Make-Webhook (Whisper + OpenAI, Verbindung „OpenAI Klara Göde“) → Antwort. Keine Schlüssel in dieser Datei. */
+:root{--petrol:#0e3a53;--tuerkis:#14b8c4;--blau:#0f7c9c;--hell:#e3f6f8;--tinte:#102a3a;--grau:#5c6f7d;--linie:#e6edf2;--grund:#fbfcfd;--karte:#fff;--rot:#e8261e;--gruen:#13a378;--gruenh:#e4f6ef;--orange:#ef8200;--orangeh:#fff3e3;--flamme:linear-gradient(135deg,#ff8a00,#e8261e)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--grund);color:var(--tinte);font:17px/1.45 -apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:linear-gradient(120deg,#0e3a53 0%,#0f6f8f 55%,#14b8c4 100%);color:#fff;padding:18px 18px 22px}
+header h1{margin:0;font-size:26px;font-weight:800}header p{margin:2px 0 0;opacity:.85;font-size:15px}
+main{max-width:560px;margin:0 auto;padding:14px 14px 140px}
+.card{background:var(--karte);border:1px solid var(--linie);border-radius:18px;padding:14px;margin:0 0 12px;box-shadow:0 1px 2px rgba(16,42,58,.05),0 8px 24px rgba(16,42,58,.07)}
+.status{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--grau)}
+.st-hoert .dot{background:var(--rot);animation:p 1s infinite}.st-spricht .dot{background:var(--blau)}.st-denkt .dot{background:var(--orange);animation:p 1s infinite}
+@keyframes p{50%{opacity:.25}}
+.chat{display:flex;flex-direction:column;gap:8px}
+.b{max-width:88%;padding:10px 12px;border-radius:16px;font-size:17px}
+.b.k{align-self:flex-end;background:#eef2f5;border-bottom-right-radius:4px}
+.b.c{align-self:flex-start;background:var(--hell);border-bottom-left-radius:4px;font-weight:600}
+.b.c span{display:block;font-size:11px;font-weight:800;color:var(--blau)}
+.kat{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.kat button,.btn{min-height:52px;border-radius:14px;border:2px solid var(--linie);background:var(--karte);font:700 16px inherit;font-family:inherit;color:var(--tinte)}
+.kat button[aria-pressed=true]{border-color:var(--tuerkis);background:var(--hell)}
+.btn.acc{background:var(--flamme);color:#fff;border:0}.btn.sec{background:var(--karte)}
+.felder{font-size:15px;color:var(--grau)}.felder b{color:var(--tinte)}
+.offen li{margin:2px 0}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:rgba(251,252,253,.96);border-top:1px solid var(--linie);display:flex;gap:10px;justify-content:center}
+#go{flex:1;max-width:420px;min-height:72px;border:0;border-radius:999px;font:800 20px inherit;font-family:inherit;color:#fff;background:var(--flamme);box-shadow:0 6px 22px rgba(232,38,30,.3)}
+#go.live{background:linear-gradient(135deg,#0e3a53,#0f7c9c);box-shadow:0 0 0 4px rgba(232,38,30,.85)}
+#mute{min-width:76px;border-radius:18px;border:1px solid var(--linie);background:var(--karte);font:700 12px inherit;font-family:inherit}
+input{width:100%;font:16px inherit;font-family:inherit;padding:12px;border:1px solid var(--linie);border-radius:12px}
+label{display:block;font-size:14px;color:var(--grau);margin:8px 0 4px}
+.ok{color:var(--gruen);font-weight:800}.bad{color:var(--rot);font-weight:800}
+.test li{margin:6px 0}
+.hint{font-size:14px;color:var(--grau)}
+details summary{cursor:pointer;color:var(--blau);font-weight:700}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Klara</h1><p>Göde &amp; Sohn · Angebote im Gespräch</p></header>
+<main>
+ <section class="card" id="setup" hidden>
+  <b>Einrichtung (einmalig)</b>
+  <label for="u">Webhook-Adresse (aus Make)</label><input id="u" inputmode="url" autocomplete="off" placeholder="https://hook.eu…make.com/…">
+  <label for="t">Zugangscode</label><input id="t" autocomplete="off" placeholder="wie im Make-Ablauf">
+  <p><button class="btn acc" id="save" style="width:100%">Speichern und Selbsttest</button></p>
+  <p class="hint">Die Adresse und der Code bleiben nur auf diesem iPhone gespeichert.</p>
+ </section>
+ <section class="card" id="test" hidden>
+  <b>Selbsttest</b>
+  <ol class="test" id="tl"></ol>
+  <p id="tres"></p>
+ </section>
+ <section class="card">
+  <div class="status" id="st"><i class="dot"></i><span id="stt">Bereit</span></div>
+  <p class="hint" id="sth">Art wählen, dann „Gespräch starten“. Handy in die Halterung, Bildschirm an lassen.</p>
+  <div class="kat" id="kat"></div>
+ </section>
+ <section class="card"><div class="chat" id="chat"></div></section>
+ <section class="card" id="stand" hidden>
+  <b>Stand</b><div class="felder" id="fe"></div>
+  <div id="of"></div>
+  <div id="zs"></div>
+ </section>
+ <details class="card"><summary>Einstellungen und Test</summary>
+  <p><button class="btn sec" id="re" style="width:100%">Selbsttest erneut</button></p>
+  <p><button class="btn sec" id="cfg" style="width:100%">Webhook / Code ändern</button></p>
+  <p><button class="btn sec" id="neu" style="width:100%">Neues Gespräch</button></p>
+  <p><button class="btn sec" id="barge" style="width:100%"></button></p>
+  <p class="hint">Unterbrechen: Sprichst du, während Klara redet, hört sie auf und hört dir zu. Reagiert sie auf ihre eigene Stimme (z. B. laute Auto-Lautsprecher), hier ausschalten.</p>
+ </details>
+</main>
+<div class="dock"><button id="mute" type="button" aria-pressed="false">🔊<br>Stimme an</button><button id="go" type="button">▶ Gespräch starten</button></div>
+<script>
+{
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const ARTEN={wp:'Wärmepumpe',gas:'Gasheizung',oel:'Ölheizung',sonst:'Sonstiges'};
+let PF={arten:{}},art=LS.get('k-art')||'wp',verlauf=[],felder={},offen=[],fertig=false,zus='',mute=LS.get('k-mute')==='1';
+try{const s=JSON.parse(LS.get('k-gespraech')||'null');if(s&&Array.isArray(s.verlauf)){({verlauf,felder,offen,fertig,zus}=s);art=s.art||art}}catch(e){}
+const keep=()=>LS.set('k-gespraech',JSON.stringify({art,verlauf,felder,offen,fertig,zus,am:new Date().toISOString()}));
+let live=false,state='bereit',stream=null,ctx=null,an=null,rec=null,chunks=[],speaking=false,busy=false,lock=null,voice=null;
+const cfg=()=>({u:LS.get('k-url')||'',t:LS.get('k-tok')||''});
+/* Pflichtfragen aus dem Repo (pflichtfragen.json liegt neben dieser Datei) */
+fetch('pflichtfragen.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{PF=j;renderKat()}).catch(()=>renderKat());
+function renderKat(){$('#kat').innerHTML=Object.entries(ARTEN).map(([k,n])=>`<button type="button" data-a="${k}" aria-pressed="${art===k}">${esc(n)}</button>`).join('')}
+$('#kat').onclick=e=>{const b=e.target.closest('[data-a]');if(!b||live)return;art=b.dataset.a;LS.set('k-art',art);renderKat()};
+function setState(s,txt){state=s;const st=$('#st');st.className='status st-'+s;$('#stt').textContent=txt;}
+function bubble(w,t){const d=document.createElement('div');d.className='b '+w;d.innerHTML=(w==='c'?'<span>Klara</span>':'')+esc(t);$('#chat').appendChild(d);try{d.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}}
+function renderStand(){const st=$('#stand');const ks=Object.keys(felder);st.hidden=!ks.length&&!offen.length&&!zus;
+ $('#fe').innerHTML=ks.map(k=>`<div><b>${esc(k)}:</b> ${esc(felder[k])}</div>`).join('');
+ $('#of').innerHTML=offen.length?`<p><b>Noch offen:</b></p><ul class="offen">${offen.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
+ $('#zs').innerHTML=zus?`<p><b>Fürs Angebot:</b></p><p style="white-space:pre-wrap">${esc(zus)}</p><button class="btn acc" id="ueb" style="width:100%">An Angebote übergeben</button><p><button class="btn sec" id="share" style="width:100%">Teilen (Claude / Notizen)</button></p>`:'';
+ const sh=$('#share');if(sh)sh.onclick=share;const ub=$('#ueb');if(ub)ub.onclick=uebergabe}
+function kontext(){const p=(PF.arten[art]||{}).pflicht||[];
+ const A=PF.arten[art]||{},eig=A.eigene||[],vg=A.vorgaben||'';
+ return `Art: ${ARTEN[art]}\nPflichtpunkte: ${p.concat(eig).join(' | ')}\n${vg?'Vorgaben von Kevin: '+vg+'\n':''}Bisher geklärt: ${JSON.stringify(felder)}\nBisheriger Verlauf:\n${verlauf.slice(-12).map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n')||'(Gesprächsbeginn)'}`}
+/* Stimme */
+function pickVoice(){const vs=speechSynthesis.getVoices().filter(v=>/^de/i.test(v.lang));voice=vs.find(v=>/anna|petra|helena|marlene|vicki|female|weib/i.test(v.name))||vs[0]||null}
+try{speechSynthesis.onvoiceschanged=pickVoice;pickVoice()}catch(e){}
+function say(t){return new Promise(res=>{if(mute||!('speechSynthesis' in window)){res();return}try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';u.rate=1.15;if(voice)u.voice=voice;speaking=true;u.onend=u.onerror=()=>{speaking=false;res()};speechSynthesis.speak(u);setTimeout(()=>{if(speaking&&!speechSynthesis.speaking){speaking=false;res()}},Math.max(4000,t.length*120))}catch(e){speaking=false;res()}})}
+/* Senden an Make */
+async function post(fields,tries=2){const {u,t}=cfg();if(!u)throw new Error('Keine Webhook-Adresse');const body=new URLSearchParams({...fields,t});
+ let r;try{r=await fetch(u,{method:'POST',body})}catch(e){if(tries>1){setState('denkt','Kein Netz – neuer Versuch …');await new Promise(z=>setTimeout(z,2500));return post(fields,tries-1)}throw new Error('Kein Netz. Gespräch bleibt gespeichert.')}const tx=await r.text();if(!r.ok)throw new Error('Make antwortet '+r.status+': '+tx.slice(0,120));
+ const a=tx.indexOf('{'),b=tx.lastIndexOf('}');if(a<0)throw new Error('Antwort ohne JSON: '+tx.slice(0,120));return JSON.parse(tx.slice(a,b+1))}
+const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
+async function handle(j,heard){if(heard||j.gehoert){const h=String(j.gehoert||heard||'').trim();if(h){verlauf.push({w:'k',t:h});bubble('k',h)}}
+ if(j.felder&&typeof j.felder==='object')Object.entries(j.felder).forEach(([k,v])=>{if(v!==''&&v!=null)felder[k]=typeof v==='object'?JSON.stringify(v):String(v)});
+ offen=Array.isArray(j.offen)?j.offen.map(String):offen;fertig=!!j.fertig;zus=String(j.zusammenfassung||'');
+ const a=String(j.antwort||'').trim();if(a){verlauf.push({w:'c',t:a});bubble('c',a)}renderStand();keep();
+ if(a){setState('spricht','Klara spricht');await say(a)}
+ if(fertig){stop('Fertig. Zusammenfassung unten.');return}
+ if(live&&!talking)setState('hoert','Ich höre zu')}
+/* Zuhören: Sprache erkennen, Aufnahme, nach 1,3 s Stille senden */
+function mime(){for(const m of['audio/mp4','audio/webm;codecs=opus','audio/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))return m;return''}
+let lastVoice=0,talking=false,startT=0,thr=0.035,calib=[],BARGE=LS.get('k-barge')!=='0';
+let bargeT=0;
+function loop(){if(!live)return;requestAnimationFrame(loop);if(!an)return;
+ if(speaking&&BARGE&&calib.length>=60){const d=new Uint8Array(an.fftSize);an.getByteTimeDomainData(d);let s=0;for(const x of d){const v=(x-128)/128;s+=v*v}const r=Math.sqrt(s/d.length),now=performance.now();
+  if(r>Math.max(thr*3,0.08)){if(!bargeT)bargeT=now;else if(now-bargeT>300){bargeT=0;try{speechSynthesis.cancel()}catch(e){}speaking=false;talking=true;startT=now;lastVoice=now;startRec()}}else bargeT=0;return}
+ if(busy||speaking)return;
+ const d=new Uint8Array(an.fftSize);an.getByteTimeDomainData(d);let s=0;for(const x of d){const v=(x-128)/128;s+=v*v}const rms=Math.sqrt(s/d.length),now=performance.now();
+ if(calib.length<60){calib.push(rms);if(calib.length===60){const m=calib.slice().sort((a,b)=>a-b)[30];thr=Math.min(0.12,Math.max(0.03,m*3))}return}
+ if(rms>thr){lastVoice=now;if(!talking){talking=true;startT=now;startRec()}}
+ else if(talking&&now-lastVoice>1300){talking=false;stopRec(now-startT>600)}
+ if(talking&&now-startT>30000){talking=false;stopRec(true)}}
+function startRec(){chunks=[];const m=mime();try{rec=new MediaRecorder(stream,m?{mimeType:m}:undefined)}catch(e){rec=new MediaRecorder(stream)}rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);rec.start();setState('hoert','Ich höre zu …')}
+function stopRec(use){if(!rec)return;const r=rec;rec=null;r.onstop=async()=>{if(!use||!chunks.length)return;const blob=new Blob(chunks,{type:r.mimeType||'audio/mp4'});const ext=/mp4/.test(blob.type)?'m4a':'webm';
+  busy=true;setState('denkt','Klara denkt …');try{const j=await post({a:'sprache',ext,b64:await b64(blob),text:kontext()});busy=false;await handle(j)}catch(e){busy=false;bubble('c','Da hakt die Verbindung: '+e.message);if(live)setState('hoert','Ich höre zu')}};r.stop()}
+async function start(){const {u}=cfg();if(!u){$('#setup').hidden=false;$('#u').focus();return}
+ try{say('');stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(stream).connect(an)}
+ catch(e){bubble('c','Mikrofon geht nicht: '+e.message+'. In den iPhone-Einstellungen für Safari bzw. diese App das Mikrofon erlauben.');return}
+ try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
+ calib=[];thr=0.035;live=true;$('#go').classList.add('live');$('#go').textContent='⏸ Gespräch pausieren';
+ if(!verlauf.length){busy=true;setState('denkt','Klara denkt …');try{const j=await post({a:'text',text:kontext()+'\nKevin startet das Gespräch. Begrüße ihn kurz und stelle die erste Frage.'});busy=false;await handle(j)}catch(e){busy=false;bubble('c','Verbindung zu Make geht nicht: '+e.message);stop('Bitte Selbsttest machen.');return}}
+ else setState('hoert','Ich höre zu');loop()}
+function stop(msg){live=false;talking=false;try{rec&&rec.state!=='inactive'&&rec.stop()}catch(e){}rec=null;try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null;try{ctx&&ctx.close()}catch(e){}ctx=null;an=null;try{lock&&lock.release()}catch(e){}lock=null;
+ $('#go').classList.remove('live');$('#go').textContent=verlauf.length?'▶ Gespräch fortsetzen':'▶ Gespräch starten';setState('bereit',msg||'Pausiert')}
+$('#go').onclick=()=>live?(speechSynthesis.cancel(),stop()):start();
+$('#mute').onclick=()=>{mute=!mute;LS.set('k-mute',mute?'1':'0');if(mute)speechSynthesis.cancel();$('#mute').innerHTML=mute?'🔇<br>stumm':'🔊<br>Stimme an';$('#mute').setAttribute('aria-pressed',String(mute))};
+if(mute)$('#mute').innerHTML='🔇<br>stumm';
+async function share(){const t=`Klara · ${ARTEN[art]} · ${new Date().toLocaleDateString('de-DE')}\n\n${Object.entries(felder).map(([k,v])=>k+': '+v).join('\n')}\n\nFürs Angebot:\n${zus}\n\nGesprächsverlauf:\n${verlauf.map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n')}`;
+ try{if(navigator.share){await navigator.share({title:'Klara · Aufnahme',text:t});return}}catch(e){}
+ try{await navigator.clipboard.writeText(t);bubble('c','Kopiert. In Claude im Projekt Angebote einfügen.')}catch(e){bubble('c','Teilen ging nicht.')}}
+$('#neu').onclick=()=>{stop();verlauf=[];felder={};offen=[];fertig=false;zus='';$('#chat').innerHTML='';renderStand();keep()};
+$('#cfg').onclick=()=>{$('#setup').hidden=false;$('#u').value=cfg().u;$('#t').value=cfg().t};
+
+/* Übergabe in den gemeinsamen Eingang (OneDrive goede-claude/_Zentrale/eingang.json) über den Make-Ablauf, Weg „uebergabe“.
+   Format wie im Angebote Göde Dashboard: art "angebot", status "neu" → dort „Neue Anfragen“ → „Übernehmen“. */
+const GW={wp:'Heizung · Wärmepumpe',gas:'Heizung · Gas',oel:'Heizung · Öl',sonst:''};
+async function uebergabe(){const pad=n=>String(n).padStart(2,'0'),d=new Date(),f=new Date(Date.now()+86400000);
+ const fv=k=>{const e=Object.entries(felder).find(([x])=>x.toLowerCase().includes(k));return e?String(e[1]):''};
+ const eintrag={id:'klara-'+d.getTime(),art:'angebot',status:'neu',quelle:'Klara (Sprache)',gewerk:GW[art]||'',kunde:fv('kunde'),ort:fv('ort'),telefon:fv('tel'),
+  frist:f.getFullYear()+'-'+pad(f.getMonth()+1)+'-'+pad(f.getDate()),
+  was:[zus||'(ohne Zusammenfassung)','',...Object.entries(felder).map(([k,v])=>k+': '+v)].join('\n'),angelegt:d.toISOString()};
+ /* Fassung ohne Personendaten (nur Kunden-Nr.) für den GitHub-Notweg nach der Testphase */
+ const PERS=/kunde|name|ort|adress|stra|tel|mail|handy/i,nr=(fv('kundennr')||fv('kunden-nr')||fv('nr')).replace(/[^\w-]/g,'');
+ const eintragNr={...eintrag,kunde:nr?'Kunden-Nr. '+nr:'[offen: Kunden-Nr.]',ort:'',telefon:'',was:Object.entries(felder).filter(([k])=>!PERS.test(k)).map(([k,v])=>k+': '+v).join('\n')||'(Einzelheiten bei Kevin)'};
+ const b=$('#ueb');b.disabled=true;b.textContent='Wird übergeben …';
+ try{const j=await post({a:'uebergabe',eintrag:JSON.stringify(eintrag),eintrag_nr:JSON.stringify(eintragNr)});if(!j||j.ok!==true)throw new Error(j&&j.fehler||'keine Bestätigung');
+  b.textContent='✓ Übergeben';bubble('c',j.hinweis||'Übergeben. Claude im Projekt Angebote holt die Anfrage ab („Klara abholen“).');LS.set('k-ueb-'+eintrag.id,'1')}
+ catch(e){b.disabled=false;b.textContent='An Angebote übergeben';bubble('c','Übergabe ging nicht ('+e.message+'). Ich öffne „Teilen“ als Ersatz.');share()}}
+
+/* Selbsttest: grün = alles bereit */
+async function selbsttest(){const L=$('#tl'),res=$('#tres');$('#test').hidden=false;L.innerHTML='';res.textContent='';let gut=true;
+ const step=(n,f)=>{const li=document.createElement('li');li.textContent=n+' …';L.appendChild(li);return f().then(x=>{li.innerHTML=esc(n)+' <span class="ok">✓</span>'+(x?' <span class="hint">'+esc(x)+'</span>':'');return true}).catch(e=>{gut=false;li.innerHTML=esc(n)+' <span class="bad">✗</span> <span class="hint">'+esc(e.message||e)+'</span>';return false})};
+ await step('Webhook und Code eingetragen',async()=>{if(!cfg().u||!cfg().t)throw new Error('fehlt')});
+ await step('Verbindung zu Make und Klara',async()=>{const j=await post({a:'text',text:'Selbsttest. Antworte mit antwort = "Test bestanden" und fertig = false.'});if(!j.antwort)throw new Error('keine Antwort');return j.antwort});
+ await step('Mikrofon erlaubt',async()=>{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop())});
+ await step('Aufnahme möglich',async()=>{if(!window.MediaRecorder)throw new Error('MediaRecorder fehlt – iOS aktualisieren');return mime()||'Standard'});
+ await step('Stimme',async()=>{if(!('speechSynthesis' in window))throw new Error('keine Sprachausgabe');pickVoice();await say('Hallo Kevin, ich bin Klara. Test läuft.');return voice?voice.name:'Standardstimme'});
+ res.innerHTML=gut?'<span class="ok">🟢 Grüner Testlauf: alles bereit. Jetzt „Gespräch starten“ und einmal echt sprechen.</span>':'<span class="bad">🔴 Noch nicht grün – den roten Punkt mit Claude klären.</span>';
+ LS.set('k-test',gut?new Date().toISOString():'')}
+$('#save').onclick=()=>{LS.set('k-url',$('#u').value.trim());LS.set('k-tok',$('#t').value.trim());$('#setup').hidden=true;selbsttest()};
+$('#re').onclick=selbsttest;
+const bargeLbl=()=>{$('#barge').textContent='Unterbrechen durch Sprechen: '+(BARGE?'an':'aus')};bargeLbl();
+$('#barge').onclick=()=>{BARGE=!BARGE;LS.set('k-barge',BARGE?'1':'0');bargeLbl()};
+if(!cfg().u)$('#setup').hidden=false;
+renderKat();verlauf.forEach(v=>bubble(v.w,v.t));renderStand();if(verlauf.length)$('#go').textContent='▶ Gespräch fortsetzen';
+}
+</script>
+</body>
+</html>

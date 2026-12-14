@@ -1,0 +1,70 @@
+{
+ "stand": "2026-12-10",
+ "quelle": "Angebote/standardgeruest.json + Prototyp-Datenbank bib (pflichtfragen_abgleichen.py) – nicht von Hand ändern",
+ "arten": {
+  "wp": {
+   "name": "Wärmepumpe",
+   "pflicht": [
+    "Kunde (Name oder Nr.)",
+    "Ort der Baustelle",
+    "Gerät / Modell",
+    "Extra Warmwasserspeicher nötig (nicht im Paket)?",
+    "Speicherfühler extra?",
+    "Zirkulationspumpe tauschen oder neu?",
+    "Kappenventil für das Ausdehnungsgefäß extra?",
+    "Heizkörper abbauen und entsorgen? Wie viele?",
+    "Öltank stilllegen und entsorgen?",
+    "Thermostatköpfe tauschen? Wie viele?",
+    "Heizkörper neu, Konsolen nötig? Wie viele?",
+    "PV-Anlage vorhanden, Energiemanager einbinden?",
+    "Systemgarantie 5 + 2 Jahre mit anbieten? (Garantie 5 oder 7 Jahre entscheidet Thomas)",
+    "Fördergeldservice mit anbieten?",
+    "Montage als eigene Position? In den Altangeboten steckt sie meist in „Anschlussmaterial – liefern und montieren“."
+   ],
+   "eigene": [],
+   "vorgaben": ""
+  },
+  "gas": {
+   "name": "Gasheizung",
+   "pflicht": [
+    "Kunde (Name oder Nr.)",
+    "Ort der Baustelle",
+    "Gerät / Modell",
+    "Extra Warmwasserspeicher nötig (nicht im Paket)?",
+    "Speicherfühler extra?",
+    "Gaszählermontageplatte mit Gaskugelhahn nötig?",
+    "Speichersicherheitsgruppe nötig (Speicher vorhanden)?",
+    "Ausdehnungsgefäß tauschen?",
+    "Heizung spülen und füllen mit aufbereitetem Wasser mit anbieten?"
+   ],
+   "eigene": [],
+   "vorgaben": ""
+  },
+  "oel": {
+   "name": "Ölheizung",
+   "pflicht": [
+    "Kunde (Name oder Nr.)",
+    "Ort der Baustelle",
+    "Gerät / Modell",
+    "Kesselunterbau nötig?",
+    "Öltank: neu setzen oder alten stilllegen? (Preis stark abhängig, nur Richtwert)",
+    "Extra Warmwasserspeicher nötig (nicht im Paket)?",
+    "Heizung spülen und füllen mit aufbereitetem Wasser mit anbieten?",
+    "Ölfilter / Umbau auf 1-Strang nötig?"
+   ],
+   "eigene": [],
+   "vorgaben": ""
+  },
+  "sonst": {
+   "name": "Sonstiges",
+   "pflicht": [
+    "Kunde (Name oder Nr.)",
+    "Ort der Baustelle",
+    "Was soll gemacht werden?",
+    "Termin- oder Fristwunsch"
+   ],
+   "eigene": [],
+   "vorgaben": ""
+  }
+ }
+}
