@@ -93,9 +93,9 @@ details summary{cursor:pointer;color:var(--blau);font-weight:700}
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const ARTEN={wp:'Wärmepumpe',gas:'Gasheizung',oel:'Ölheizung',sonst:'Sonstiges'};
-let PF={arten:{}},art=LS.get('k-art')||'wp',verlauf=[],felder={},offen=[],fertig=false,zus='',fremd=[],mute=LS.get('k-mute')==='1';
-try{const s=JSON.parse(LS.get('k-gespraech')||'null');if(s&&Array.isArray(s.verlauf)){({verlauf,felder,offen,fertig,zus}=s);fremd=Array.isArray(s.fremd)?s.fremd:[];art=s.art||art}}catch(e){}
-const keep=()=>LS.set('k-gespraech',JSON.stringify({art,verlauf,felder,offen,fertig,zus,fremd,am:new Date().toISOString()}));
+let PF={arten:{}},art=LS.get('k-art')||'wp',verlauf=[],felder={},offen=[],fertig=false,zus='',fremd=[],hinw=[],mute=LS.get('k-mute')==='1';
+try{const s=JSON.parse(LS.get('k-gespraech')||'null');if(s&&Array.isArray(s.verlauf)){({verlauf,felder,offen,fertig,zus}=s);fremd=Array.isArray(s.fremd)?s.fremd:[];hinw=Array.isArray(s.hinw)?s.hinw:[];art=s.art||art}}catch(e){}
+const keep=()=>LS.set('k-gespraech',JSON.stringify({art,verlauf,felder,offen,fertig,zus,fremd,hinw,am:new Date().toISOString()}));
 let live=false,state='bereit',stream=null,ctx=null,an=null,rec=null,chunks=[],speaking=false,busy=false,lock=null,voice=null;
 const cfg=()=>({u:LS.get('k-url')||'',t:LS.get('k-tok')||''});
 /* Pflichtfragen aus dem Repo (pflichtfragen.json liegt neben dieser Datei) */
@@ -132,7 +132,7 @@ async function post(fields,tries=2){const {u,t}=cfg();if(!u)throw new Error('Kei
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
 async function handle(j,heard){if(heard||j.gehoert){const h=String(j.gehoert||heard||'').trim();if(h){verlauf.push({w:'k',t:h});bubble('k',h)}}
  if(j.felder&&typeof j.felder==='object')Object.entries(j.felder).forEach(([k,v])=>{if(v!==''&&v!=null)felder[k]=typeof v==='object'?JSON.stringify(v):String(v)});
- offen=Array.isArray(j.offen)?j.offen.map(String):offen;fertig=!!j.fertig;zus=String(j.zusammenfassung||'');if(Array.isArray(j.fremdfirmen))fremd=j.fremdfirmen.filter(x=>x&&typeof x==='object').map(x=>({firma:String(x.firma||''),wofuer:String(x.wofuer||''),fehlt:String(x.fehlt||'')})).filter(x=>x.firma||x.wofuer);
+ offen=Array.isArray(j.offen)?j.offen.map(String):offen;fertig=!!j.fertig;zus=String(j.zusammenfassung||'');if(Array.isArray(j.hinweise_app))hinw=j.hinweise_app.map(String).filter(Boolean);if(Array.isArray(j.fremdfirmen))fremd=j.fremdfirmen.filter(x=>x&&typeof x==='object').map(x=>({firma:String(x.firma||''),wofuer:String(x.wofuer||''),fehlt:String(x.fehlt||'')})).filter(x=>x.firma||x.wofuer);
  const a=String(j.antwort||'').trim();if(a){verlauf.push({w:'c',t:a});bubble('c',a)}renderStand();keep();
  if(a){setState('spricht','Klara spricht');await say(a)}
  await ensureMic();
@@ -189,7 +189,7 @@ function onLive(e){let m;try{m=JSON.parse(e.data)}catch(x){return}const ev=(m&&m
  else if(/output_transcript/.test(ty)){if(/delta/.test(ty)){addDelta('c',txt);setState('spricht','Klara spricht')}else if(full&&cur&&cur.w==='c'){cur.t=full;curRender();fin();setState('hoert','Gespräch läuft – einfach reden')}}
  else if(ty==='session.started')setState('hoert','Gespräch läuft – einfach reden');
  else if(ty==='session.closed'&&live)stopLive('Gespräch beendet')}
-const LIVEREGEL='Wichtige Regeln: Du hast keine Werkzeuge und kannst nichts im Hintergrund erledigen (keine Mails, kein Angebot, keine Auswertung). Sag nie „einen Moment“ oder „ich mache schon“. Lies Gesagtes nicht Punkt für Punkt vor: Nach einem langen Text von Kevin sag in einem Satz, wie viele Punkte noch fehlen, und frag dann nur die fehlenden einzeln ab. Wenn alles geklärt ist oder Kevin fertig sein will, sag genau: „Ich werte jetzt aus.“\n\n';
+const LIVEREGEL='Wichtige Regeln: Du hast keine Werkzeuge und kannst nichts im Hintergrund erledigen (keine Mails, kein Angebot, keine Auswertung). Sag nie „einen Moment“ oder „ich mache schon“. Lies Gesagtes nicht Punkt für Punkt vor: Nach einem langen Text von Kevin sag in einem Satz, wie viele Punkte noch fehlen, und frag dann nur die fehlenden einzeln ab. Wenn alles geklärt ist oder Kevin fertig sein will, sag genau: „Ich werte jetzt aus.“ Sagt Kevin etwas über dich oder die App (z. B. „Notiz an Claude“, „Feedback“), antworte nur „Notiert.“ und mach mit dem nächsten Punkt weiter.\n\n';
 async function startLive(){const {u,t}=cfg();if(!u){$('#setup').hidden=false;$('#u').focus();return}
  unlockAudio();setState('denkt','Verbinde mit Klara …');
  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
@@ -208,7 +208,7 @@ function stopLive(msg){fin();try{dc&&dc.readyState==='open'&&dc.send(JSON.string
  try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null;try{AU.srcObject=null}catch(e){}try{lock&&lock.release()}catch(e){}lock=null;live=false;
  $('#go').classList.remove('live');$('#go').textContent=verlauf.length?'▶ Gespräch fortsetzen':'▶ Gespräch starten';setState('bereit',msg||'Pausiert')}
 async function auswerten(){if(live)stopLive('Werte aus …');if(verlauf.length<2)return;busy=true;setState('denkt','Klara wertet aus …');
- try{const j=await post({a:'text',text:kontextVoll()+'\nDas Gespräch ist beendet. Werte den GESAMTEN Verlauf aus: felder vollständig, offen (was fehlt), zusammenfassung in Stichpunkten fürs Angebot, zusätzlich fremdfirmen als Liste [{"firma":"…","wofuer":"…","fehlt":"…"}] für jede Fremdfirma, die angefragt werden muss (z. B. Elektriker, Tankbauer; leer [] wenn keine), fertig = true, gehoert leer, antwort ein kurzer Satz.'});busy=false;await handle(j)}
+ try{const j=await post({a:'text',text:kontextVoll()+'\nDas Gespräch ist beendet. Werte den GESAMTEN Verlauf aus: felder vollständig, offen (was fehlt), zusammenfassung in Stichpunkten fürs Angebot, zusätzlich fremdfirmen als Liste [{"firma":"…","wofuer":"…","fehlt":"…"}] für jede Fremdfirma, die angefragt werden muss (z. B. Elektriker, Tankbauer; leer [] wenn keine), zusätzlich hinweise_app als Liste von Strings: alles, was Kevin über Klara oder die App selbst sagt (Lob, Kritik, Wünsche, Fehler, „Notiz an Claude“, „Feedback“) – diese Bemerkungen NICHT in felder oder zusammenfassung übernehmen; leer [] wenn keine, fertig = true, gehoert leer, antwort ein kurzer Satz.'});busy=false;await handle(j)}
  catch(e){busy=false;nochmal=true;$('#go').textContent='↻ Auswerten wiederholen';bubble('c','Auswerten ging nicht: '+e.message+'. Das Gespräch ist gespeichert – einfach „Auswerten wiederholen“ tippen.');setState('bereit','Gespräch gespeichert')}}
 let nochmal=false;
 $('#ptt').onclick=async()=>{if(!live){await start();return}
@@ -220,7 +220,7 @@ if(mute)$('#mute').innerHTML='🔇<br>stumm';
 async function share(){const t=`Klara · ${ARTEN[art]} · ${new Date().toLocaleDateString('de-DE')}\n\n${Object.entries(felder).map(([k,v])=>k+': '+v).join('\n')}\n\nFürs Angebot:\n${zus}\n\nGesprächsverlauf:\n${verlauf.map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n')}`;
  try{if(navigator.share){await navigator.share({title:'Klara · Aufnahme',text:t});return}}catch(e){}
  try{await navigator.clipboard.writeText(t);bubble('c','Kopiert. In Claude im Projekt Angebote einfügen.')}catch(e){bubble('c','Teilen ging nicht.')}}
-$('#neu').onclick=()=>{stop();verlauf=[];felder={};offen=[];fertig=false;zus='';fremd=[];$('#chat').innerHTML='';renderStand();keep()};
+$('#neu').onclick=()=>{stop();verlauf=[];felder={};offen=[];fertig=false;zus='';fremd=[];hinw=[];$('#chat').innerHTML='';renderStand();keep()};
 $('#cfg').onclick=()=>{$('#setup').hidden=false;$('#u').value=cfg().u;$('#t').value=cfg().t};
 
 /* Übergabe in den gemeinsamen Eingang (OneDrive goede-claude/_Zentrale/eingang.json) über den Make-Ablauf, Weg „uebergabe“.
@@ -230,8 +230,8 @@ async function uebergabe(){const pad=n=>String(n).padStart(2,'0'),d=new Date(),f
  const fv=k=>{const e=Object.entries(felder).find(([x])=>x.toLowerCase().includes(k));return e?String(e[1]):''};
  const eintrag={id:'klara-'+d.getTime(),art:'angebot',status:'neu',quelle:'Klara (Sprache)',gewerk:GW[art]||'',kunde:fv('kunde'),ort:fv('ort'),telefon:(Object.entries(felder).find(([x])=>/^(tel|telefon|handy|mobil)/i.test(x))||['',''])[1],
   frist:f.getFullYear()+'-'+pad(f.getMonth()+1)+'-'+pad(f.getDate()),
-  fremdfirmen:fremd,
-  was:[zus||'(ohne Zusammenfassung)','',...Object.entries(felder).map(([k,v])=>k+': '+v),...(fremd.length?['','Fremdfirmen-Anfragen:',...fremd.map(x=>'- '+x.firma+': '+x.wofuer+(x.fehlt?' (fehlt: '+x.fehlt+')':''))]:[])].join('\n'),angelegt:d.toISOString()};
+  fremdfirmen:fremd,hinweise_app:hinw,verlauf:verlauf.map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n').slice(-4000),
+  was:[zus||'(ohne Zusammenfassung)','',...Object.entries(felder).map(([k,v])=>k+': '+v),...(hinw.length?['','Hinweise zur App:',...hinw.map(x=>'- '+x)]:[]),...(fremd.length?['','Fremdfirmen-Anfragen:',...fremd.map(x=>'- '+x.firma+': '+x.wofuer+(x.fehlt?' (fehlt: '+x.fehlt+')':''))]:[])].join('\n'),angelegt:d.toISOString()};
  /* Fassung ohne Personendaten (nur Kunden-Nr.) für den GitHub-Notweg nach der Testphase */
  const PERS=/kunde|name|ort|adress|stra|tel|mail|handy/i,nr=(fv('kundennr')||fv('kunden-nr')||fv('nr')).replace(/[^\w-]/g,'');
  const eintragNr={...eintrag,kunde:nr?'Kunden-Nr. '+nr:'[offen: Kunden-Nr.]',ort:'',telefon:'',was:Object.entries(felder).filter(([k])=>!PERS.test(k)).map(([k,v])=>k+': '+v).join('\n')||'(Einzelheiten bei Kevin)'};
