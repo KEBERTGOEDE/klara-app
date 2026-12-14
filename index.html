@@ -160,12 +160,12 @@ async function ensureMic(){if(!live)return;const tr=stream&&stream.getAudioTrack
  try{if(ctx&&ctx.state!=='running')await ctx.resume()}catch(e){}
  if(tr&&tr.readyState==='live'&&!tr.muted&&tr.enabled)return;
  try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}
- try{try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
+ try{try{if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}
   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
   if(!ctx||ctx.state==='closed'){ctx=new (window.AudioContext||window.webkitAudioContext)();an=ctx.createAnalyser();an.fftSize=1024}
   try{await ctx.resume()}catch(e){}ctx.createMediaStreamSource(stream).connect(an)}catch(e){bubble('c','Mikrofon kommt nicht zurück: '+e.message+'. Bitte „Gespräch pausieren“ und neu starten.')}}
 async function start(){const {u}=cfg();if(!u){$('#setup').hidden=false;$('#u').focus();return}
- unlockAudio();try{try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}sayTTS('');stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(stream).connect(an)}
+ unlockAudio();try{try{if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}sayTTS('');stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(stream).connect(an)}
  catch(e){bubble('c','Mikrofon geht nicht: '+e.message+'. In den iPhone-Einstellungen für Safari bzw. diese App das Mikrofon erlauben.');return}
  try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
  calib=[];thr=0.035;live=true;$('#go').classList.add('live');$('#go').textContent='⏸ Gespräch pausieren';
