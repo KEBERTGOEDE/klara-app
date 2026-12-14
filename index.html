@@ -181,7 +181,7 @@ function kontextVoll(){const p=(PF.arten[art]||{}).pflicht||[];const A=PF.arten[
  return `Art: ${ARTEN[art]}\nPflichtpunkte (alle abarbeiten):\n${p.concat(eig).map((x,i)=>(i+1)+'. '+x).join('\n')}\n${vg?'Vorgaben von Kevin: '+vg+'\n':''}Gesprächsverlauf:\n${verlauf.map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n')}`}
 function curRender(){cur.el.innerHTML=(cur.w==='c'?'<span>Klara</span>':'')+esc(cur.t);try{cur.el.scrollIntoView({block:'end'})}catch(e){}}
 function fin(){if(!cur)return;const c=cur;cur=null;const t=c.t.trim();if(!t){c.el.remove();return}verlauf.push({w:c.w,t});keep();
- if(c.w==='c'&&/auswerten/i.test(t)&&live)setTimeout(()=>{if(live)auswerten()},2500)}
+ if(c.w==='c'&&/auswert|werte (jetzt |das )?aus|einen moment|mache (ich )?(das )?schon/i.test(t)&&live)setTimeout(()=>{if(live)auswerten()},2500)}
 function addDelta(w,d){if(!d)return;if(cur&&cur.w!==w)fin();if(!cur){const el=document.createElement('div');el.className='b '+w;$('#chat').appendChild(el);cur={w,t:'',el}}cur.t+=d;curRender()}
 function onLive(e){let m;try{m=JSON.parse(e.data)}catch(x){return}const ev=(m&&m.event&&m.event.type)?m.event:m,ty=String(ev.type||'');
  const txt=ev.delta||'',full=ev.transcript||ev.text||'';
@@ -189,6 +189,7 @@ function onLive(e){let m;try{m=JSON.parse(e.data)}catch(x){return}const ev=(m&&m
  else if(/output_transcript/.test(ty)){if(/delta/.test(ty)){addDelta('c',txt);setState('spricht','Klara spricht')}else if(full&&cur&&cur.w==='c'){cur.t=full;curRender();fin();setState('hoert','Gespräch läuft – einfach reden')}}
  else if(ty==='session.started')setState('hoert','Gespräch läuft – einfach reden');
  else if(ty==='session.closed'&&live)stopLive('Gespräch beendet')}
+const LIVEREGEL='Wichtige Regeln: Du hast keine Werkzeuge und kannst nichts im Hintergrund erledigen (keine Mails, kein Angebot, keine Auswertung). Sag nie „einen Moment“ oder „ich mache schon“. Lies Gesagtes nicht Punkt für Punkt vor: Nach einem langen Text von Kevin sag in einem Satz, wie viele Punkte noch fehlen, und frag dann nur die fehlenden einzeln ab. Wenn alles geklärt ist oder Kevin fertig sein will, sag genau: „Ich werte jetzt aus.“\n\n';
 async function startLive(){const {u,t}=cfg();if(!u){$('#setup').hidden=false;$('#u').focus();return}
  unlockAudio();setState('denkt','Verbinde mit Klara …');
  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
@@ -196,7 +197,7 @@ async function startLive(){const {u,t}=cfg();if(!u){$('#setup').hidden=false;$('
   pc.ontrack=ev=>{try{AU.onended=AU.onpause=AU.onerror=null;AU.removeAttribute('src');AU.srcObject=ev.streams[0]||new MediaStream([ev.track]);AU.muted=mute;const p=AU.play();p&&p.catch(()=>bubble('c','Ton blockiert – einmal auf den Bildschirm tippen.'))}catch(x){}};
   dc=pc.createDataChannel('oai-events');dc.onmessage=onLive;
   await pc.setLocalDescription(await pc.createOffer());await iceDone(pc,4000);
-  const r=await fetch(u,{method:'POST',body:new URLSearchParams({a:'live',t,sdp:pc.localDescription.sdp,text:verlauf.length?kontextVoll().slice(-6000)+'\nMach dort weiter, wo ihr aufgehört habt.':kontext()})});
+  const r=await fetch(u,{method:'POST',body:new URLSearchParams({a:'live',t,sdp:pc.localDescription.sdp,text:LIVEREGEL+(verlauf.length?kontextVoll().slice(-6000)+'\nMach dort weiter, wo ihr aufgehört habt.':kontext())})});
   const ans=await r.text();if(!r.ok||!/^v=0/.test(ans.trim()))throw new Error('Antwort '+r.status+': '+ans.slice(0,100));
   await pc.setRemoteDescription({type:'answer',sdp:ans});
   pc.onconnectionstatechange=()=>{if(pc&&['failed','closed'].includes(pc.connectionState)&&live)stopLive('Verbindung weg – „Gespräch fortsetzen“ tippen.')};
