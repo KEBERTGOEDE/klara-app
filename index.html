@@ -93,9 +93,9 @@ details summary{cursor:pointer;color:var(--blau);font-weight:700}
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const ARTEN={wp:'Wärmepumpe',gas:'Gasheizung',oel:'Ölheizung',sonst:'Sonstiges'};
-let PF={arten:{}},art=LS.get('k-art')||'wp',verlauf=[],felder={},offen=[],fertig=false,zus='',mute=LS.get('k-mute')==='1';
-try{const s=JSON.parse(LS.get('k-gespraech')||'null');if(s&&Array.isArray(s.verlauf)){({verlauf,felder,offen,fertig,zus}=s);art=s.art||art}}catch(e){}
-const keep=()=>LS.set('k-gespraech',JSON.stringify({art,verlauf,felder,offen,fertig,zus,am:new Date().toISOString()}));
+let PF={arten:{}},art=LS.get('k-art')||'wp',verlauf=[],felder={},offen=[],fertig=false,zus='',fremd=[],mute=LS.get('k-mute')==='1';
+try{const s=JSON.parse(LS.get('k-gespraech')||'null');if(s&&Array.isArray(s.verlauf)){({verlauf,felder,offen,fertig,zus}=s);fremd=Array.isArray(s.fremd)?s.fremd:[];art=s.art||art}}catch(e){}
+const keep=()=>LS.set('k-gespraech',JSON.stringify({art,verlauf,felder,offen,fertig,zus,fremd,am:new Date().toISOString()}));
 let live=false,state='bereit',stream=null,ctx=null,an=null,rec=null,chunks=[],speaking=false,busy=false,lock=null,voice=null;
 const cfg=()=>({u:LS.get('k-url')||'',t:LS.get('k-tok')||''});
 /* Pflichtfragen aus dem Repo (pflichtfragen.json liegt neben dieser Datei) */
@@ -104,8 +104,8 @@ function renderKat(){$('#kat').innerHTML=Object.entries(ARTEN).map(([k,n])=>`<bu
 $('#kat').onclick=e=>{const b=e.target.closest('[data-a]');if(!b||live)return;art=b.dataset.a;LS.set('k-art',art);renderKat()};
 function setState(s,txt){state=s;const st=$('#st');st.className='status st-'+s;$('#stt').textContent=txt;}
 function bubble(w,t){const d=document.createElement('div');d.className='b '+w;d.innerHTML=(w==='c'?'<span>Klara</span>':'')+esc(t);$('#chat').appendChild(d);try{d.scrollIntoView({block:'end',behavior:'smooth'})}catch(e){}}
-function renderStand(){const st=$('#stand');const ks=Object.keys(felder);st.hidden=!ks.length&&!offen.length&&!zus;
- $('#fe').innerHTML=ks.map(k=>`<div><b>${esc(k)}:</b> ${esc(felder[k])}</div>`).join('');
+function renderStand(){const st=$('#stand');const ks=Object.keys(felder);st.hidden=!ks.length&&!fremd.length&&!offen.length&&!zus;
+ $('#fe').innerHTML=ks.map(k=>`<div><b>${esc(k)}:</b> ${esc(felder[k])}</div>`).join('')+(fremd.length?'<div><b>Fremdfirmen-Anfragen:</b></div>'+fremd.map(x=>`<div>· ${esc(x.firma)}: ${esc(x.wofuer)}${x.fehlt?' (fehlt: '+esc(x.fehlt)+')':''}</div>`).join(''):'');
  $('#of').innerHTML=offen.length?`<p><b>Noch offen:</b></p><ul class="offen">${offen.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
  $('#zs').innerHTML=zus?`<p><b>Fürs Angebot:</b></p><p style="white-space:pre-wrap">${esc(zus)}</p><button class="btn acc" id="ueb" style="width:100%">An Angebote übergeben</button><p><button class="btn sec" id="share" style="width:100%">Teilen (Claude / Notizen)</button></p>`:'';
  const sh=$('#share');if(sh)sh.onclick=share;const ub=$('#ueb');if(ub)ub.onclick=uebergabe}
@@ -132,7 +132,7 @@ async function post(fields,tries=2){const {u,t}=cfg();if(!u)throw new Error('Kei
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
 async function handle(j,heard){if(heard||j.gehoert){const h=String(j.gehoert||heard||'').trim();if(h){verlauf.push({w:'k',t:h});bubble('k',h)}}
  if(j.felder&&typeof j.felder==='object')Object.entries(j.felder).forEach(([k,v])=>{if(v!==''&&v!=null)felder[k]=typeof v==='object'?JSON.stringify(v):String(v)});
- offen=Array.isArray(j.offen)?j.offen.map(String):offen;fertig=!!j.fertig;zus=String(j.zusammenfassung||'');
+ offen=Array.isArray(j.offen)?j.offen.map(String):offen;fertig=!!j.fertig;zus=String(j.zusammenfassung||'');if(Array.isArray(j.fremdfirmen))fremd=j.fremdfirmen.filter(x=>x&&typeof x==='object').map(x=>({firma:String(x.firma||''),wofuer:String(x.wofuer||''),fehlt:String(x.fehlt||'')})).filter(x=>x.firma||x.wofuer);
  const a=String(j.antwort||'').trim();if(a){verlauf.push({w:'c',t:a});bubble('c',a)}renderStand();keep();
  if(a){setState('spricht','Klara spricht');await say(a)}
  await ensureMic();
@@ -207,7 +207,7 @@ function stopLive(msg){fin();try{dc&&dc.readyState==='open'&&dc.send(JSON.string
  try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null;try{AU.srcObject=null}catch(e){}try{lock&&lock.release()}catch(e){}lock=null;live=false;
  $('#go').classList.remove('live');$('#go').textContent=verlauf.length?'▶ Gespräch fortsetzen':'▶ Gespräch starten';setState('bereit',msg||'Pausiert')}
 async function auswerten(){if(live)stopLive('Werte aus …');if(verlauf.length<2)return;busy=true;setState('denkt','Klara wertet aus …');
- try{const j=await post({a:'text',text:kontextVoll()+'\nDas Gespräch ist beendet. Werte den GESAMTEN Verlauf aus: felder vollständig, offen (was fehlt), zusammenfassung in Stichpunkten fürs Angebot, fertig = true, gehoert leer, antwort ein kurzer Satz.'});busy=false;await handle(j)}
+ try{const j=await post({a:'text',text:kontextVoll()+'\nDas Gespräch ist beendet. Werte den GESAMTEN Verlauf aus: felder vollständig, offen (was fehlt), zusammenfassung in Stichpunkten fürs Angebot, zusätzlich fremdfirmen als Liste [{"firma":"…","wofuer":"…","fehlt":"…"}] für jede Fremdfirma, die angefragt werden muss (z. B. Elektriker, Tankbauer; leer [] wenn keine), fertig = true, gehoert leer, antwort ein kurzer Satz.'});busy=false;await handle(j)}
  catch(e){busy=false;bubble('c','Auswerten ging nicht: '+e.message);setState('bereit','Auswerten erneut: Gespräch fortsetzen und beenden')}}
 $('#ptt').onclick=async()=>{if(!live){await start();return}
  if(manual||talking){talking=false;stopRec(true);return}
@@ -218,7 +218,7 @@ if(mute)$('#mute').innerHTML='🔇<br>stumm';
 async function share(){const t=`Klara · ${ARTEN[art]} · ${new Date().toLocaleDateString('de-DE')}\n\n${Object.entries(felder).map(([k,v])=>k+': '+v).join('\n')}\n\nFürs Angebot:\n${zus}\n\nGesprächsverlauf:\n${verlauf.map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n')}`;
  try{if(navigator.share){await navigator.share({title:'Klara · Aufnahme',text:t});return}}catch(e){}
  try{await navigator.clipboard.writeText(t);bubble('c','Kopiert. In Claude im Projekt Angebote einfügen.')}catch(e){bubble('c','Teilen ging nicht.')}}
-$('#neu').onclick=()=>{stop();verlauf=[];felder={};offen=[];fertig=false;zus='';$('#chat').innerHTML='';renderStand();keep()};
+$('#neu').onclick=()=>{stop();verlauf=[];felder={};offen=[];fertig=false;zus='';fremd=[];$('#chat').innerHTML='';renderStand();keep()};
 $('#cfg').onclick=()=>{$('#setup').hidden=false;$('#u').value=cfg().u;$('#t').value=cfg().t};
 
 /* Übergabe in den gemeinsamen Eingang (OneDrive goede-claude/_Zentrale/eingang.json) über den Make-Ablauf, Weg „uebergabe“.
@@ -228,7 +228,8 @@ async function uebergabe(){const pad=n=>String(n).padStart(2,'0'),d=new Date(),f
  const fv=k=>{const e=Object.entries(felder).find(([x])=>x.toLowerCase().includes(k));return e?String(e[1]):''};
  const eintrag={id:'klara-'+d.getTime(),art:'angebot',status:'neu',quelle:'Klara (Sprache)',gewerk:GW[art]||'',kunde:fv('kunde'),ort:fv('ort'),telefon:(Object.entries(felder).find(([x])=>/^(tel|telefon|handy|mobil)/i.test(x))||['',''])[1],
   frist:f.getFullYear()+'-'+pad(f.getMonth()+1)+'-'+pad(f.getDate()),
-  was:[zus||'(ohne Zusammenfassung)','',...Object.entries(felder).map(([k,v])=>k+': '+v)].join('\n'),angelegt:d.toISOString()};
+  fremdfirmen:fremd,
+  was:[zus||'(ohne Zusammenfassung)','',...Object.entries(felder).map(([k,v])=>k+': '+v),...(fremd.length?['','Fremdfirmen-Anfragen:',...fremd.map(x=>'- '+x.firma+': '+x.wofuer+(x.fehlt?' (fehlt: '+x.fehlt+')':''))]:[])].join('\n'),angelegt:d.toISOString()};
  /* Fassung ohne Personendaten (nur Kunden-Nr.) für den GitHub-Notweg nach der Testphase */
  const PERS=/kunde|name|ort|adress|stra|tel|mail|handy/i,nr=(fv('kundennr')||fv('kunden-nr')||fv('nr')).replace(/[^\w-]/g,'');
  const eintragNr={...eintrag,kunde:nr?'Kunden-Nr. '+nr:'[offen: Kunden-Nr.]',ort:'',telefon:'',was:Object.entries(felder).filter(([k])=>!PERS.test(k)).map(([k,v])=>k+': '+v).join('\n')||'(Einzelheiten bei Kevin)'};

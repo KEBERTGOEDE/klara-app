@@ -30,7 +30,8 @@
     "PV-Anlage vorhanden, Energiemanager einbinden?",
     "Systemgarantie 5 + 2 Jahre mit anbieten? (Garantie 5 oder 7 Jahre entscheidet Thomas)",
     "Fördergeldservice mit anbieten?",
-    "Montage als eigene Position? In den Altangeboten steckt sie meist in „Anschlussmaterial – liefern und montieren“."
+    "Montage als eigene Position? In den Altangeboten steckt sie meist in „Anschlussmaterial – liefern und montieren“.",
+    "Fremdfirmen: Wer muss angefragt werden (z. B. Elektriker für Zählerschrank / § 14a, Tankbauer)? Je Firma: wofür, was fehlt dafür (z. B. Fotos)?"
    ],
    "eigene": [],
    "vorgaben": ""
@@ -51,7 +52,8 @@
     "Gaszählermontageplatte mit Gaskugelhahn nötig?",
     "Speichersicherheitsgruppe nötig (Speicher vorhanden)?",
     "Ausdehnungsgefäß tauschen?",
-    "Heizung spülen und füllen mit aufbereitetem Wasser mit anbieten?"
+    "Heizung spülen und füllen mit aufbereitetem Wasser mit anbieten?",
+    "Fremdfirmen: Wer muss angefragt werden (z. B. Elektriker für Zählerschrank / § 14a, Tankbauer)? Je Firma: wofür, was fehlt dafür (z. B. Fotos)?"
    ],
    "eigene": [],
    "vorgaben": ""
@@ -66,7 +68,8 @@
     "Öltank: neu setzen oder alten stilllegen? (Preis stark abhängig, nur Richtwert)",
     "Extra Warmwasserspeicher nötig (nicht im Paket)?",
     "Heizung spülen und füllen mit aufbereitetem Wasser mit anbieten?",
-    "Ölfilter / Umbau auf 1-Strang nötig?"
+    "Ölfilter / Umbau auf 1-Strang nötig?",
+    "Fremdfirmen: Wer muss angefragt werden (z. B. Elektriker für Zählerschrank / § 14a, Tankbauer)? Je Firma: wofür, was fehlt dafür (z. B. Fotos)?"
    ],
    "eigene": [],
    "vorgaben": ""
@@ -77,7 +80,8 @@
     "Kunde (Name oder Nr.)",
     "Ort der Baustelle",
     "Was soll gemacht werden?",
-    "Termin- oder Fristwunsch"
+    "Termin- oder Fristwunsch",
+    "Fremdfirmen: Wer muss angefragt werden (z. B. Elektriker für Zählerschrank / § 14a, Tankbauer)? Je Firma: wofür, was fehlt dafür (z. B. Fotos)?"
    ],
    "eigene": [],
    "vorgaben": ""
