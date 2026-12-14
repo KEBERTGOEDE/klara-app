@@ -209,11 +209,12 @@ function stopLive(msg){fin();try{dc&&dc.readyState==='open'&&dc.send(JSON.string
  $('#go').classList.remove('live');$('#go').textContent=verlauf.length?'▶ Gespräch fortsetzen':'▶ Gespräch starten';setState('bereit',msg||'Pausiert')}
 async function auswerten(){if(live)stopLive('Werte aus …');if(verlauf.length<2)return;busy=true;setState('denkt','Klara wertet aus …');
  try{const j=await post({a:'text',text:kontextVoll()+'\nDas Gespräch ist beendet. Werte den GESAMTEN Verlauf aus: felder vollständig, offen (was fehlt), zusammenfassung in Stichpunkten fürs Angebot, zusätzlich fremdfirmen als Liste [{"firma":"…","wofuer":"…","fehlt":"…"}] für jede Fremdfirma, die angefragt werden muss (z. B. Elektriker, Tankbauer; leer [] wenn keine), fertig = true, gehoert leer, antwort ein kurzer Satz.'});busy=false;await handle(j)}
- catch(e){busy=false;bubble('c','Auswerten ging nicht: '+e.message);setState('bereit','Auswerten erneut: Gespräch fortsetzen und beenden')}}
+ catch(e){busy=false;nochmal=true;$('#go').textContent='↻ Auswerten wiederholen';bubble('c','Auswerten ging nicht: '+e.message+'. Das Gespräch ist gespeichert – einfach „Auswerten wiederholen“ tippen.');setState('bereit','Gespräch gespeichert')}}
+let nochmal=false;
 $('#ptt').onclick=async()=>{if(!live){await start();return}
  if(manual||talking){talking=false;stopRec(true);return}
  if(busy)return;stopVoice();await ensureMic();manual=true;talking=true;startT=performance.now();lastVoice=startT;startRec();pttLbl();setState('hoert','Ich nehme auf – tippe „Senden“, wenn du fertig bist')};
-$('#go').onclick=()=>{if(MODE==='live'){live?auswerten():startLive();return}live?(stopVoice(),stop()):start()};
+$('#go').onclick=()=>{if(MODE==='live'){if(nochmal&&!live){nochmal=false;auswerten();return}live?auswerten():startLive();return}live?(stopVoice(),stop()):start()};
 $('#mute').onclick=()=>{mute=!mute;LS.set('k-mute',mute?'1':'0');if(mute)stopVoice();try{AU.muted=mute&&MODE==='live'}catch(e){}$('#mute').innerHTML=mute?'🔇<br>stumm':'🔊<br>Stimme an';$('#mute').setAttribute('aria-pressed',String(mute))};
 if(mute)$('#mute').innerHTML='🔇<br>stumm';
 async function share(){const t=`Klara · ${ARTEN[art]} · ${new Date().toLocaleDateString('de-DE')}\n\n${Object.entries(felder).map(([k,v])=>k+': '+v).join('\n')}\n\nFürs Angebot:\n${zus}\n\nGesprächsverlauf:\n${verlauf.map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n')}`;
