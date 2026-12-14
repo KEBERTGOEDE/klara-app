@@ -123,6 +123,7 @@ async function handle(j,heard){if(heard||j.gehoert){const h=String(j.gehoert||he
  offen=Array.isArray(j.offen)?j.offen.map(String):offen;fertig=!!j.fertig;zus=String(j.zusammenfassung||'');
  const a=String(j.antwort||'').trim();if(a){verlauf.push({w:'c',t:a});bubble('c',a)}renderStand();keep();
  if(a){setState('spricht','Klara spricht');await say(a)}
+ await ensureMic();
  if(fertig){stop('Fertig. Zusammenfassung unten.');return}
  if(live&&!talking)setState('hoert','Ich höre zu')}
 /* Zuhören: Sprache erkennen, Aufnahme, nach 1,3 s Stille senden */
@@ -142,6 +143,14 @@ let lvlT=0;function loop(){if(!live)return;requestAnimationFrame(loop);if(!an)re
 function startRec(){chunks=[];const m=mime();try{rec=new MediaRecorder(stream,m?{mimeType:m}:undefined)}catch(e){rec=new MediaRecorder(stream)}rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);rec.start();setState('hoert','Ich höre zu …')}
 function stopRec(use){if(!rec)return;const r=rec;rec=null;r.onstop=async()=>{if(!use||!chunks.length)return;const blob=new Blob(chunks,{type:r.mimeType||'audio/mp4'});const ext=/mp4/.test(blob.type)?'m4a':'webm';
   busy=true;setState('denkt','Klara denkt …');try{const j=await post({a:'sprache',ext,b64:await b64(blob),text:kontext()});busy=false;await handle(j)}catch(e){busy=false;bubble('c','Da hakt die Verbindung: '+e.message);if(live)setState('hoert','Ich höre zu')}};r.stop()}
+async function ensureMic(){if(!live)return;const tr=stream&&stream.getAudioTracks()[0];
+ try{if(ctx&&ctx.state!=='running')await ctx.resume()}catch(e){}
+ if(tr&&tr.readyState==='live'&&!tr.muted&&tr.enabled)return;
+ try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}
+ try{try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+  if(!ctx||ctx.state==='closed'){ctx=new (window.AudioContext||window.webkitAudioContext)();an=ctx.createAnalyser();an.fftSize=1024}
+  try{await ctx.resume()}catch(e){}ctx.createMediaStreamSource(stream).connect(an)}catch(e){bubble('c','Mikrofon kommt nicht zurück: '+e.message+'. Bitte „Gespräch pausieren“ und neu starten.')}}
 async function start(){const {u}=cfg();if(!u){$('#setup').hidden=false;$('#u').focus();return}
  try{try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}say('');stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(stream).connect(an)}
  catch(e){bubble('c','Mikrofon geht nicht: '+e.message+'. In den iPhone-Einstellungen für Safari bzw. diese App das Mikrofon erlauben.');return}
