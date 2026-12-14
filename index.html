@@ -142,7 +142,7 @@ function startRec(){chunks=[];const m=mime();try{rec=new MediaRecorder(stream,m?
 function stopRec(use){if(!rec)return;const r=rec;rec=null;r.onstop=async()=>{if(!use||!chunks.length)return;const blob=new Blob(chunks,{type:r.mimeType||'audio/mp4'});const ext=/mp4/.test(blob.type)?'m4a':'webm';
   busy=true;setState('denkt','Klara denkt …');try{const j=await post({a:'sprache',ext,b64:await b64(blob),text:kontext()});busy=false;await handle(j)}catch(e){busy=false;bubble('c','Da hakt die Verbindung: '+e.message);if(live)setState('hoert','Ich höre zu')}};r.stop()}
 async function start(){const {u}=cfg();if(!u){$('#setup').hidden=false;$('#u').focus();return}
- try{say('');stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(stream).connect(an)}
+ try{try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}say('');stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(stream).connect(an)}
  catch(e){bubble('c','Mikrofon geht nicht: '+e.message+'. In den iPhone-Einstellungen für Safari bzw. diese App das Mikrofon erlauben.');return}
  try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
  calib=[];thr=0.035;live=true;$('#go').classList.add('live');$('#go').textContent='⏸ Gespräch pausieren';
