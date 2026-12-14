@@ -129,12 +129,13 @@ async function handle(j,heard){if(heard||j.gehoert){const h=String(j.gehoert||he
 function mime(){for(const m of['audio/mp4','audio/webm;codecs=opus','audio/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))return m;return''}
 let lastVoice=0,talking=false,startT=0,thr=0.035,calib=[],BARGE=LS.get('k-barge')!=='0';
 let bargeT=0;
-function loop(){if(!live)return;requestAnimationFrame(loop);if(!an)return;
+let lvlT=0;function loop(){if(!live)return;requestAnimationFrame(loop);if(!an)return;if(ctx&&ctx.state!=='running'&&!speaking){try{ctx.resume()}catch(e){}}
  if(speaking&&BARGE&&calib.length>=60){const d=new Uint8Array(an.fftSize);an.getByteTimeDomainData(d);let s=0;for(const x of d){const v=(x-128)/128;s+=v*v}const r=Math.sqrt(s/d.length),now=performance.now();
   if(r>Math.max(thr*3,0.08)){if(!bargeT)bargeT=now;else if(now-bargeT>300){bargeT=0;try{speechSynthesis.cancel()}catch(e){}speaking=false;talking=true;startT=now;lastVoice=now;startRec()}}else bargeT=0;return}
  if(busy||speaking)return;
  const d=new Uint8Array(an.fftSize);an.getByteTimeDomainData(d);let s=0;for(const x of d){const v=(x-128)/128;s+=v*v}const rms=Math.sqrt(s/d.length),now=performance.now();
- if(calib.length<60){calib.push(rms);if(calib.length===60){const m=calib.slice().sort((a,b)=>a-b)[30];thr=Math.min(0.12,Math.max(0.03,m*3))}return}
+ if(calib.length<60){calib.push(rms);if(calib.length===60){const m=calib.slice().sort((a,b)=>a-b)[15];thr=Math.min(0.05,Math.max(0.012,m*2.5))}return}
+ if(now-lvlT>250&&!talking){lvlT=now;const n=Math.min(10,Math.round(rms/thr*5));$('#stt').textContent='Ich höre zu  '+'▮'.repeat(n)+'▯'.repeat(Math.max(0,10-n))}
  if(rms>thr){lastVoice=now;if(!talking){talking=true;startT=now;startRec()}}
  else if(talking&&now-lastVoice>1300){talking=false;stopRec(now-startT>600)}
  if(talking&&now-startT>30000){talking=false;stopRec(true)}}
