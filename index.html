@@ -111,7 +111,7 @@ function renderStand(){const st=$('#stand');const ks=Object.keys(felder);st.hidd
  const sh=$('#share');if(sh)sh.onclick=share;const ub=$('#ueb');if(ub)ub.onclick=uebergabe}
 function kontext(){const p=(PF.arten[art]||{}).pflicht||[];
  const A=PF.arten[art]||{},eig=A.eigene||[],vg=A.vorgaben||'';
- return `Art: ${ARTEN[art]}\nPflichtpunkte: ${p.concat(eig).join(' | ')}\n${vg?'Vorgaben von Kevin: '+vg+'\n':''}Bisher geklärt: ${JSON.stringify(felder)}\nBisheriger Verlauf:\n${verlauf.slice(-12).map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n')||'(Gesprächsbeginn)'}`}
+ return `Art: ${ARTEN[art]}\nPflichtpunkte (alle abarbeiten):\n${p.concat(eig).map((x,i)=>(i+1)+'. '+x).join('\n')}\n${vg?'Vorgaben von Kevin: '+vg+'\n':''}Bisher geklärt: ${JSON.stringify(felder)}\nBisheriger Verlauf:\n${verlauf.slice(-12).map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n')||'(Gesprächsbeginn)'}`}
 /* Stimme */
 function pickVoice(){const vs=speechSynthesis.getVoices().filter(v=>/^de/i.test(v.lang));voice=vs.find(v=>/anna|petra|helena|marlene|vicki|female|weib/i.test(v.name))||vs[0]||null}
 try{speechSynthesis.onvoiceschanged=pickVoice;pickVoice()}catch(e){}
@@ -178,7 +178,7 @@ function stop(msg){live=false;talking=false;try{rec&&rec.state!=='inactive'&&rec
 let MODE=LS.get('k-mode')||'live',pc=null,dc=null,cur=null;
 function iceDone(pc,ms){return new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const f=()=>{if(pc.iceGatheringState==='complete')res()};pc.addEventListener('icegatheringstatechange',f);setTimeout(res,ms)})}
 function kontextVoll(){const p=(PF.arten[art]||{}).pflicht||[];const A=PF.arten[art]||{},eig=A.eigene||[],vg=A.vorgaben||'';
- return `Art: ${ARTEN[art]}\nPflichtpunkte: ${p.concat(eig).join(' | ')}\n${vg?'Vorgaben von Kevin: '+vg+'\n':''}Gesprächsverlauf:\n${verlauf.map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n')}`}
+ return `Art: ${ARTEN[art]}\nPflichtpunkte (alle abarbeiten):\n${p.concat(eig).map((x,i)=>(i+1)+'. '+x).join('\n')}\n${vg?'Vorgaben von Kevin: '+vg+'\n':''}Gesprächsverlauf:\n${verlauf.map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n')}`}
 function curRender(){cur.el.innerHTML=(cur.w==='c'?'<span>Klara</span>':'')+esc(cur.t);try{cur.el.scrollIntoView({block:'end'})}catch(e){}}
 function fin(){if(!cur)return;const c=cur;cur=null;const t=c.t.trim();if(!t){c.el.remove();return}verlauf.push({w:c.w,t});keep();
  if(c.w==='c'&&/auswerten/i.test(t)&&live)setTimeout(()=>{if(live)auswerten()},2500)}
