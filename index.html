@@ -226,7 +226,7 @@ $('#cfg').onclick=()=>{$('#setup').hidden=false;$('#u').value=cfg().u;$('#t').va
 const GW={wp:'Heizung · Wärmepumpe',gas:'Heizung · Gas',oel:'Heizung · Öl',sonst:''};
 async function uebergabe(){const pad=n=>String(n).padStart(2,'0'),d=new Date(),f=new Date(Date.now()+86400000);
  const fv=k=>{const e=Object.entries(felder).find(([x])=>x.toLowerCase().includes(k));return e?String(e[1]):''};
- const eintrag={id:'klara-'+d.getTime(),art:'angebot',status:'neu',quelle:'Klara (Sprache)',gewerk:GW[art]||'',kunde:fv('kunde'),ort:fv('ort'),telefon:fv('tel'),
+ const eintrag={id:'klara-'+d.getTime(),art:'angebot',status:'neu',quelle:'Klara (Sprache)',gewerk:GW[art]||'',kunde:fv('kunde'),ort:fv('ort'),telefon:(Object.entries(felder).find(([x])=>/^(tel|telefon|handy|mobil)/i.test(x))||['',''])[1],
   frist:f.getFullYear()+'-'+pad(f.getMonth()+1)+'-'+pad(f.getDate()),
   was:[zus||'(ohne Zusammenfassung)','',...Object.entries(felder).map(([k,v])=>k+': '+v)].join('\n'),angelegt:d.toISOString()};
  /* Fassung ohne Personendaten (nur Kunden-Nr.) für den GitHub-Notweg nach der Testphase */
