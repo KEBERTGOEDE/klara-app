@@ -1,5 +1,5 @@
 {
- "stand": "2026-12-10",
+ "stand": "2026-12-14",
  "quelle": "Angebote/standardgeruest.json + Prototyp-Datenbank bib (pflichtfragen_abgleichen.py) – nicht von Hand ändern",
  "arten": {
   "wp": {
@@ -7,6 +7,17 @@
    "pflicht": [
     "Kunde (Name oder Nr.)",
     "Ort der Baustelle",
+    "Baujahr des Hauses",
+    "Wohnfläche",
+    "Verbrauch der letzten Jahre",
+    "Heizkörper oder Fußbodenheizung?",
+    "Vorlauftemperatur heute",
+    "Warmwasser: wie heute, wie viele Personen?",
+    "Aufstellort außen (Abstand, Schall)",
+    "Zählerschrank und Stromanschluss",
+    "Anmeldung beim Netzbetreiber nötig?",
+    "Demontage Altanlage: was kommt raus?",
+    "Fotos gemacht?",
     "Gerät / Modell",
     "Extra Warmwasserspeicher nötig (nicht im Paket)?",
     "Speicherfühler extra?",
@@ -29,6 +40,11 @@
    "pflicht": [
     "Kunde (Name oder Nr.)",
     "Ort der Baustelle",
+    "Gaszähler und Anschluss",
+    "Abgasführung / Schornstein",
+    "Abnahme Schornsteinfeger",
+    "Warmwasser: wie heute?",
+    "Foto vom Typenschild?",
     "Gerät / Modell",
     "Extra Warmwasserspeicher nötig (nicht im Paket)?",
     "Speicherfühler extra?",
