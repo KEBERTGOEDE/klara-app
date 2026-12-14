@@ -80,6 +80,7 @@ details summary{cursor:pointer;color:var(--blau);font-weight:700}
   <p><button class="btn sec" id="re" style="width:100%">Selbsttest erneut</button></p>
   <p><button class="btn sec" id="cfg" style="width:100%">Webhook / Code ändern</button></p>
   <p><button class="btn sec" id="neu" style="width:100%">Neues Gespräch</button></p>
+  <p><button class="btn sec" id="oai" style="width:100%"></button></p>
   <p><button class="btn sec" id="barge" style="width:100%"></button></p>
   <p class="hint">Unterbrechen: Sprichst du, während Klara redet, hört sie auf und hört dir zu. Reagiert sie auf ihre eigene Stimme (z. B. laute Auto-Lautsprecher), hier ausschalten.</p>
  </details>
@@ -112,7 +113,16 @@ function kontext(){const p=(PF.arten[art]||{}).pflicht||[];
 /* Stimme */
 function pickVoice(){const vs=speechSynthesis.getVoices().filter(v=>/^de/i.test(v.lang));voice=vs.find(v=>/anna|petra|helena|marlene|vicki|female|weib/i.test(v.name))||vs[0]||null}
 try{speechSynthesis.onvoiceschanged=pickVoice;pickVoice()}catch(e){}
-function say(t){return new Promise(res=>{if(mute||!('speechSynthesis' in window)){res();return}try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';u.rate=1.15;if(voice)u.voice=voice;speaking=true;u.onend=u.onerror=()=>{speaking=false;res()};speechSynthesis.speak(u);setTimeout(()=>{if(speaking&&!speechSynthesis.speaking){speaking=false;res()}},Math.max(4000,t.length*120))}catch(e){speaking=false;res()}})}
+function sayTTS(t){return new Promise(res=>{if(mute||!('speechSynthesis' in window)){res();return}try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';u.rate=1.15;if(voice)u.voice=voice;speaking=true;u.onend=u.onerror=()=>{speaking=false;res()};speechSynthesis.speak(u);setTimeout(()=>{if(speaking&&!speechSynthesis.speaking){speaking=false;res()}},Math.max(4000,t.length*120))}catch(e){speaking=false;res()}})}
+/* OpenAI-Stimme über Make (Weg „stimme“), sonst iPhone-Stimme */
+let OAI=LS.get('k-oai')!=='0';const AU=new Audio();AU.playsInline=true;AU.setAttribute('playsinline','');
+function silentWav(){const n=800,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,x)=>{for(let i=0;i<x.length;i++)v.setUint8(o+i,x.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);let s='';new Uint8Array(b).forEach(c=>s+=String.fromCharCode(c));return 'data:audio/wav;base64,'+btoa(s)}
+function unlockAudio(){try{AU.src=silentWav();const p=AU.play();p&&p.catch(()=>{})}catch(e){}}
+function stopVoice(){try{speechSynthesis.cancel()}catch(e){}try{AU.pause()}catch(e){}speaking=false}
+async function sayOAI(t){const {u,t:tk}=cfg();const r=await fetch(u,{method:'POST',body:new URLSearchParams({a:'stimme',text:t,t:tk})});
+ if(!r.ok||!/audio|octet/.test(r.headers.get('content-type')||''))throw new Error('keine Stimme');const url=URL.createObjectURL(await r.blob());
+ speaking=true;try{await new Promise((res,rej)=>{let done=false;const f=()=>{if(!done){done=true;res()}};AU.onended=f;AU.onerror=f;AU.onpause=f;AU.src=url;const p=AU.play();p&&p.catch(e=>{if(!done){done=true;rej(e)}})})}finally{speaking=false;URL.revokeObjectURL(url)}}
+async function say(t){if(!t||mute){return sayTTS(t)}if(OAI){try{await sayOAI(t);return}catch(e){}}return sayTTS(t)}
 /* Senden an Make */
 async function post(fields,tries=2){const {u,t}=cfg();if(!u)throw new Error('Keine Webhook-Adresse');const body=new URLSearchParams({...fields,t});
  let r;try{r=await fetch(u,{method:'POST',body})}catch(e){if(tries>1){setState('denkt','Kein Netz – neuer Versuch …');await new Promise(z=>setTimeout(z,2500));return post(fields,tries-1)}throw new Error('Kein Netz. Gespräch bleibt gespeichert.')}const tx=await r.text();if(!r.ok)throw new Error('Make antwortet '+r.status+': '+tx.slice(0,120));
@@ -132,7 +142,7 @@ let lastVoice=0,talking=false,startT=0,thr=0.035,calib=[],BARGE=LS.get('k-barge'
 let bargeT=0;
 let lvlT=0;function loop(){if(!live)return;requestAnimationFrame(loop);if(!an)return;if(ctx&&ctx.state!=='running'&&!speaking){try{ctx.resume()}catch(e){}}
  if(speaking&&BARGE&&calib.length>=60){const d=new Uint8Array(an.fftSize);an.getByteTimeDomainData(d);let s=0;for(const x of d){const v=(x-128)/128;s+=v*v}const r=Math.sqrt(s/d.length),now=performance.now();
-  if(r>Math.max(thr*3,0.08)){if(!bargeT)bargeT=now;else if(now-bargeT>300){bargeT=0;try{speechSynthesis.cancel()}catch(e){}speaking=false;talking=true;startT=now;lastVoice=now;startRec()}}else bargeT=0;return}
+  if(r>Math.max(thr*3,0.08)){if(!bargeT)bargeT=now;else if(now-bargeT>300){bargeT=0;stopVoice();talking=true;startT=now;lastVoice=now;startRec()}}else bargeT=0;return}
  if(busy||speaking)return;
  const d=new Uint8Array(an.fftSize);an.getByteTimeDomainData(d);let s=0;for(const x of d){const v=(x-128)/128;s+=v*v}const rms=Math.sqrt(s/d.length),now=performance.now();
  if(calib.length<60){calib.push(rms);if(calib.length===60){const m=calib.slice().sort((a,b)=>a-b)[15];thr=Math.min(0.05,Math.max(0.012,m*2.5))}return}
@@ -152,7 +162,7 @@ async function ensureMic(){if(!live)return;const tr=stream&&stream.getAudioTrack
   if(!ctx||ctx.state==='closed'){ctx=new (window.AudioContext||window.webkitAudioContext)();an=ctx.createAnalyser();an.fftSize=1024}
   try{await ctx.resume()}catch(e){}ctx.createMediaStreamSource(stream).connect(an)}catch(e){bubble('c','Mikrofon kommt nicht zurück: '+e.message+'. Bitte „Gespräch pausieren“ und neu starten.')}}
 async function start(){const {u}=cfg();if(!u){$('#setup').hidden=false;$('#u').focus();return}
- try{try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}say('');stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(stream).connect(an)}
+ unlockAudio();try{try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}sayTTS('');stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(stream).connect(an)}
  catch(e){bubble('c','Mikrofon geht nicht: '+e.message+'. In den iPhone-Einstellungen für Safari bzw. diese App das Mikrofon erlauben.');return}
  try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
  calib=[];thr=0.035;live=true;$('#go').classList.add('live');$('#go').textContent='⏸ Gespräch pausieren';
@@ -160,8 +170,8 @@ async function start(){const {u}=cfg();if(!u){$('#setup').hidden=false;$('#u').f
  else setState('hoert','Ich höre zu');loop()}
 function stop(msg){live=false;talking=false;try{rec&&rec.state!=='inactive'&&rec.stop()}catch(e){}rec=null;try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null;try{ctx&&ctx.close()}catch(e){}ctx=null;an=null;try{lock&&lock.release()}catch(e){}lock=null;
  $('#go').classList.remove('live');$('#go').textContent=verlauf.length?'▶ Gespräch fortsetzen':'▶ Gespräch starten';setState('bereit',msg||'Pausiert')}
-$('#go').onclick=()=>live?(speechSynthesis.cancel(),stop()):start();
-$('#mute').onclick=()=>{mute=!mute;LS.set('k-mute',mute?'1':'0');if(mute)speechSynthesis.cancel();$('#mute').innerHTML=mute?'🔇<br>stumm':'🔊<br>Stimme an';$('#mute').setAttribute('aria-pressed',String(mute))};
+$('#go').onclick=()=>live?(stopVoice(),stop()):start();
+$('#mute').onclick=()=>{mute=!mute;LS.set('k-mute',mute?'1':'0');if(mute)stopVoice();$('#mute').innerHTML=mute?'🔇<br>stumm':'🔊<br>Stimme an';$('#mute').setAttribute('aria-pressed',String(mute))};
 if(mute)$('#mute').innerHTML='🔇<br>stumm';
 async function share(){const t=`Klara · ${ARTEN[art]} · ${new Date().toLocaleDateString('de-DE')}\n\n${Object.entries(felder).map(([k,v])=>k+': '+v).join('\n')}\n\nFürs Angebot:\n${zus}\n\nGesprächsverlauf:\n${verlauf.map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n')}`;
  try{if(navigator.share){await navigator.share({title:'Klara · Aufnahme',text:t});return}}catch(e){}
@@ -195,10 +205,11 @@ async function selbsttest(){const L=$('#tl'),res=$('#tres');$('#test').hidden=fa
  await step('Stimme',async()=>{if(!('speechSynthesis' in window))throw new Error('keine Sprachausgabe');pickVoice();await say('Hallo Kevin, ich bin Klara. Test läuft.');return voice?voice.name:'Standardstimme'});
  res.innerHTML=gut?'<span class="ok">🟢 Grüner Testlauf: alles bereit. Jetzt „Gespräch starten“ und einmal echt sprechen.</span>':'<span class="bad">🔴 Noch nicht grün – den roten Punkt mit Claude klären.</span>';
  LS.set('k-test',gut?new Date().toISOString():'')}
-$('#save').onclick=()=>{LS.set('k-url',$('#u').value.trim());LS.set('k-tok',$('#t').value.trim());$('#setup').hidden=true;selbsttest()};
-$('#re').onclick=selbsttest;
+$('#save').onclick=()=>{LS.set('k-url',$('#u').value.trim());LS.set('k-tok',$('#t').value.trim());$('#setup').hidden=true;unlockAudio();selbsttest()};
+$('#re').onclick=()=>{unlockAudio();selbsttest()};
 const bargeLbl=()=>{$('#barge').textContent='Unterbrechen durch Sprechen: '+(BARGE?'an':'aus')};bargeLbl();
 $('#barge').onclick=()=>{BARGE=!BARGE;LS.set('k-barge',BARGE?'1':'0');bargeLbl()};
+const oaiLbl=()=>{$('#oai').textContent='Stimme: '+(OAI?'OpenAI (natürlich)':'iPhone')};oaiLbl();$('#oai').onclick=()=>{OAI=!OAI;LS.set('k-oai',OAI?'1':'0');oaiLbl()};
 if(!cfg().u)$('#setup').hidden=false;
 renderKat();verlauf.forEach(v=>bubble(v.w,v.t));renderStand();if(verlauf.length)$('#go').textContent='▶ Gespräch fortsetzen';
 }
