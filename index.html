@@ -80,6 +80,7 @@ details summary{cursor:pointer;color:var(--blau);font-weight:700}
   <p><button class="btn sec" id="re" style="width:100%">Selbsttest erneut</button></p>
   <p><button class="btn sec" id="cfg" style="width:100%">Webhook / Code ändern</button></p>
   <p><button class="btn sec" id="neu" style="width:100%">Neues Gespräch</button></p>
+  <p><button class="btn sec" id="mode" style="width:100%"></button></p>
   <p><button class="btn sec" id="oai" style="width:100%"></button></p>
   <p><button class="btn sec" id="pttT" style="width:100%"></button></p>
   <p><button class="btn sec" id="barge" style="width:100%"></button></p>
@@ -173,11 +174,46 @@ async function start(){const {u}=cfg();if(!u){$('#setup').hidden=false;$('#u').f
  else setState('hoert','Ich höre zu');loop()}
 function stop(msg){live=false;talking=false;try{rec&&rec.state!=='inactive'&&rec.stop()}catch(e){}rec=null;try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null;try{ctx&&ctx.close()}catch(e){}ctx=null;an=null;try{lock&&lock.release()}catch(e){}lock=null;
  $('#go').classList.remove('live');$('#go').textContent=verlauf.length?'▶ Gespräch fortsetzen':'▶ Gespräch starten';setState('bereit',msg||'Pausiert')}
+/* ===== Live-Gespräch (OpenAI gpt-live-1.1 über WebRTC; Make tauscht nur das SDP, Weg „live“) ===== */
+let MODE=LS.get('k-mode')||'live',pc=null,dc=null,cur=null;
+function iceDone(pc,ms){return new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const f=()=>{if(pc.iceGatheringState==='complete')res()};pc.addEventListener('icegatheringstatechange',f);setTimeout(res,ms)})}
+function kontextVoll(){const p=(PF.arten[art]||{}).pflicht||[];const A=PF.arten[art]||{},eig=A.eigene||[],vg=A.vorgaben||'';
+ return `Art: ${ARTEN[art]}\nPflichtpunkte: ${p.concat(eig).join(' | ')}\n${vg?'Vorgaben von Kevin: '+vg+'\n':''}Gesprächsverlauf:\n${verlauf.map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n')}`}
+function curRender(){cur.el.innerHTML=(cur.w==='c'?'<span>Klara</span>':'')+esc(cur.t);try{cur.el.scrollIntoView({block:'end'})}catch(e){}}
+function fin(){if(!cur)return;const c=cur;cur=null;const t=c.t.trim();if(!t){c.el.remove();return}verlauf.push({w:c.w,t});keep();
+ if(c.w==='c'&&/auswerten/i.test(t)&&live)setTimeout(()=>{if(live)auswerten()},2500)}
+function addDelta(w,d){if(!d)return;if(cur&&cur.w!==w)fin();if(!cur){const el=document.createElement('div');el.className='b '+w;$('#chat').appendChild(el);cur={w,t:'',el}}cur.t+=d;curRender()}
+function onLive(e){let m;try{m=JSON.parse(e.data)}catch(x){return}const ev=(m&&m.event&&m.event.type)?m.event:m,ty=String(ev.type||'');
+ const txt=ev.delta||'',full=ev.transcript||ev.text||'';
+ if(/input_transcript/.test(ty)){if(/delta/.test(ty))addDelta('k',txt);else if(full&&cur&&cur.w==='k'){cur.t=full;curRender();fin()}}
+ else if(/output_transcript/.test(ty)){if(/delta/.test(ty)){addDelta('c',txt);setState('spricht','Klara spricht')}else if(full&&cur&&cur.w==='c'){cur.t=full;curRender();fin();setState('hoert','Gespräch läuft – einfach reden')}}
+ else if(ty==='session.started')setState('hoert','Gespräch läuft – einfach reden');
+ else if(ty==='session.closed'&&live)stopLive('Gespräch beendet')}
+async function startLive(){const {u,t}=cfg();if(!u){$('#setup').hidden=false;$('#u').focus();return}
+ unlockAudio();setState('denkt','Verbinde mit Klara …');
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  pc=new RTCPeerConnection();stream.getAudioTracks().forEach(tr=>pc.addTrack(tr,stream));
+  pc.ontrack=ev=>{try{AU.onended=AU.onpause=AU.onerror=null;AU.removeAttribute('src');AU.srcObject=ev.streams[0]||new MediaStream([ev.track]);AU.muted=mute;const p=AU.play();p&&p.catch(()=>bubble('c','Ton blockiert – einmal auf den Bildschirm tippen.'))}catch(x){}};
+  dc=pc.createDataChannel('oai-events');dc.onmessage=onLive;
+  await pc.setLocalDescription(await pc.createOffer());await iceDone(pc,4000);
+  const r=await fetch(u,{method:'POST',body:new URLSearchParams({a:'live',t,sdp:pc.localDescription.sdp,text:verlauf.length?kontextVoll().slice(-6000)+'\nMach dort weiter, wo ihr aufgehört habt.':kontext()})});
+  const ans=await r.text();if(!r.ok||!/^v=0/.test(ans.trim()))throw new Error('Antwort '+r.status+': '+ans.slice(0,100));
+  await pc.setRemoteDescription({type:'answer',sdp:ans});
+  pc.onconnectionstatechange=()=>{if(pc&&['failed','closed'].includes(pc.connectionState)&&live)stopLive('Verbindung weg – „Gespräch fortsetzen“ tippen.')};
+  try{lock=await navigator.wakeLock?.request('screen')}catch(x){}
+  live=true;$('#go').classList.add('live');$('#go').textContent='⏹ Beenden & auswerten';setState('hoert','Gespräch läuft – einfach reden')}
+ catch(e){bubble('c','Live-Gespräch geht nicht: '+(e.message||e));stopLive('Fehler – Selbsttest oder Menü „Modus“ prüfen')}}
+function stopLive(msg){fin();try{dc&&dc.readyState==='open'&&dc.send(JSON.stringify({type:'session.close'}))}catch(e){}const p0=pc;pc=null;dc=null;setTimeout(()=>{try{p0&&p0.close()}catch(e){}},400);
+ try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null;try{AU.srcObject=null}catch(e){}try{lock&&lock.release()}catch(e){}lock=null;live=false;
+ $('#go').classList.remove('live');$('#go').textContent=verlauf.length?'▶ Gespräch fortsetzen':'▶ Gespräch starten';setState('bereit',msg||'Pausiert')}
+async function auswerten(){if(live)stopLive('Werte aus …');if(verlauf.length<2)return;busy=true;setState('denkt','Klara wertet aus …');
+ try{const j=await post({a:'text',text:kontextVoll()+'\nDas Gespräch ist beendet. Werte den GESAMTEN Verlauf aus: felder vollständig, offen (was fehlt), zusammenfassung in Stichpunkten fürs Angebot, fertig = true, gehoert leer, antwort ein kurzer Satz.'});busy=false;await handle(j)}
+ catch(e){busy=false;bubble('c','Auswerten ging nicht: '+e.message);setState('bereit','Auswerten erneut: Gespräch fortsetzen und beenden')}}
 $('#ptt').onclick=async()=>{if(!live){await start();return}
  if(manual||talking){talking=false;stopRec(true);return}
  if(busy)return;stopVoice();await ensureMic();manual=true;talking=true;startT=performance.now();lastVoice=startT;startRec();pttLbl();setState('hoert','Ich nehme auf – tippe „Senden“, wenn du fertig bist')};
-$('#go').onclick=()=>live?(stopVoice(),stop()):start();
-$('#mute').onclick=()=>{mute=!mute;LS.set('k-mute',mute?'1':'0');if(mute)stopVoice();$('#mute').innerHTML=mute?'🔇<br>stumm':'🔊<br>Stimme an';$('#mute').setAttribute('aria-pressed',String(mute))};
+$('#go').onclick=()=>{if(MODE==='live'){live?auswerten():startLive();return}live?(stopVoice(),stop()):start()};
+$('#mute').onclick=()=>{mute=!mute;LS.set('k-mute',mute?'1':'0');if(mute)stopVoice();try{AU.muted=mute&&MODE==='live'}catch(e){}$('#mute').innerHTML=mute?'🔇<br>stumm':'🔊<br>Stimme an';$('#mute').setAttribute('aria-pressed',String(mute))};
 if(mute)$('#mute').innerHTML='🔇<br>stumm';
 async function share(){const t=`Klara · ${ARTEN[art]} · ${new Date().toLocaleDateString('de-DE')}\n\n${Object.entries(felder).map(([k,v])=>k+': '+v).join('\n')}\n\nFürs Angebot:\n${zus}\n\nGesprächsverlauf:\n${verlauf.map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n')}`;
  try{if(navigator.share){await navigator.share({title:'Klara · Aufnahme',text:t});return}}catch(e){}
@@ -216,6 +252,7 @@ $('#re').onclick=()=>{unlockAudio();selbsttest()};
 const bargeLbl=()=>{$('#barge').textContent='Unterbrechen durch Sprechen: '+(BARGE?'an':'aus')};bargeLbl();
 $('#barge').onclick=()=>{BARGE=!BARGE;LS.set('k-barge',BARGE?'1':'0');bargeLbl()};
 let PTT=LS.get('k-ptt')==='1';const pttT=()=>{$('#pttT').textContent='Notfall-Knopf „Antworten“: '+(PTT?'an':'aus');$('#ptt').hidden=!PTT};pttT();$('#pttT').onclick=()=>{PTT=!PTT;LS.set('k-ptt',PTT?'1':'0');pttT()};
+const modeLbl=()=>{$('#mode').textContent='Modus: '+(MODE==='live'?'Live (OpenAI, freihändig)':'Klassisch (Make)')};modeLbl();$('#mode').onclick=()=>{if(live)return;MODE=MODE==='live'?'klassisch':'live';LS.set('k-mode',MODE);modeLbl()};
 const oaiLbl=()=>{$('#oai').textContent='Stimme: '+(OAI?'OpenAI (natürlich)':'iPhone')};oaiLbl();$('#oai').onclick=()=>{OAI=!OAI;LS.set('k-oai',OAI?'1':'0');oaiLbl()};
 if(!cfg().u)$('#setup').hidden=false;
 renderKat();verlauf.forEach(v=>bubble(v.w,v.t));renderStand();if(verlauf.length)$('#go').textContent='▶ Gespräch fortsetzen';
