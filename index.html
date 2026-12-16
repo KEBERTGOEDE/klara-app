@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-/* Klara · Göde iPhone-App · Stand 10.12.2026 · Version 3.1 · Andreas-Team (V2: Geräuschpegel, max. 30 s, Funkloch, Speichern · V3: Übergabe an Angebote (3.1: Fassung nur mit Kunden-Nr. für GitHub-Notweg), eigene Pflichtfragen aus dem Abgleich, Unterbrechen durch Sprechen)
+/* Klara · Göde iPhone-App · Stand 16.12.2026 · Version 4 (V4: Liste „Anfragen und Aufgaben“, Klara steuert per Delegation, Wege liste/steuern) · vorher Version 3.1 · Andreas-Team (V2: Geräuschpegel, max. 30 s, Funkloch, Speichern · V3: Übergabe an Angebote (3.1: Fassung nur mit Kunden-Nr. für GitHub-Notweg), eigene Pflichtfragen aus dem Abgleich, Unterbrechen durch Sprechen)
    Freihändiges Gespräch: einmal „Gespräch starten“ tippen, danach hört Klara zu, antwortet mit Stimme und hört wieder zu.
    Sprache → Make-Webhook (Whisper + OpenAI, Verbindung „OpenAI Klara Göde“) → Antwort. Keine Schlüssel in dieser Datei. */
 :root{--petrol:#0e3a53;--tuerkis:#14b8c4;--blau:#0f7c9c;--hell:#e3f6f8;--tinte:#102a3a;--grau:#5c6f7d;--linie:#e6edf2;--grund:#fbfcfd;--karte:#fff;--rot:#e8261e;--gruen:#13a378;--gruenh:#e4f6ef;--orange:#ef8200;--orangeh:#fff3e3;--flamme:linear-gradient(135deg,#ff8a00,#e8261e)}
@@ -47,6 +47,12 @@ label{display:block;font-size:14px;color:var(--grau);margin:8px 0 4px}
 .test li{margin:6px 0}
 .hint{font-size:14px;color:var(--grau)}
 details summary{cursor:pointer;color:var(--blau);font-weight:700}
+.ovh{display:flex;justify-content:space-between;align-items:center;gap:8px}.ovh b{font-size:18px}
+.ovr{min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--linie);background:var(--karte);font-size:20px}
+.ovl{display:grid;gap:8px;margin-top:8px}.ov-i{display:grid;grid-template-columns:14px minmax(0,1fr);gap:4px 10px;padding:10px 12px;border:1px solid var(--linie);border-radius:14px;background:var(--grund)}
+.ov-i i{width:12px;height:12px;border-radius:50%;margin-top:6px;background:var(--grau)}.ov-i i.r{background:var(--rot)}.ov-i i.o{background:var(--orange)}.ov-i i.g{background:var(--gruen)}
+.ov-i b{display:block;font-size:16px}.ov-i small{display:block;color:var(--grau);font-size:14px}
+.ovtabs{display:flex;gap:6px;margin-top:8px}.ovtabs button{flex:1;min-height:40px;border-radius:999px;border:1px solid var(--linie);background:var(--karte);font:700 14px inherit;font-family:inherit;color:var(--tinte)}.ovtabs button[aria-pressed=true]{background:var(--petrol);color:#fff;border-color:var(--petrol)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
@@ -70,6 +76,10 @@ details summary{cursor:pointer;color:var(--blau);font-weight:700}
   <p class="hint" id="sth">Art wählen, dann „Gespräch starten“. Handy in die Halterung, Bildschirm an lassen.</p>
   <div class="kat" id="kat"></div>
  </section>
+ <section class="card" id="ov"><div class="ovh"><b>Anfragen und Aufgaben</b><button type="button" class="ovr" id="ovr" aria-label="Neu laden">↻</button></div>
+  <div class="ovtabs" id="ovt"><button type="button" data-t="offen" aria-pressed="true">Offen</button><button type="button" data-t="alle" aria-pressed="false">Alle</button></div>
+  <div class="ovl" id="ovl"><p class="hint">Wird geladen …</p></div>
+  <p class="hint">Sag Klara einfach, was zu tun ist: „Leg eine Anfrage an …“, „Was ist heute fällig?“, „Setz Müller auf erledigt“.</p></section>
  <section class="card"><div class="chat" id="chat"></div></section>
  <section class="card" id="stand" hidden>
   <b>Stand</b><div class="felder" id="fe"></div>
@@ -181,15 +191,17 @@ function kontextVoll(){const p=(PF.arten[art]||{}).pflicht||[];const A=PF.arten[
  return `Art: ${ARTEN[art]}\nPflichtpunkte (alle abarbeiten):\n${p.concat(eig).map((x,i)=>(i+1)+'. '+x).join('\n')}\n${vg?'Vorgaben von Kevin: '+vg+'\n':''}Gesprächsverlauf:\n${verlauf.map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n')}`}
 function curRender(){cur.el.innerHTML=(cur.w==='c'?'<span>Klara</span>':'')+esc(cur.t);try{cur.el.scrollIntoView({block:'end'})}catch(e){}}
 function fin(){if(!cur)return;const c=cur;cur=null;const t=c.t.trim();if(!t){c.el.remove();return}verlauf.push({w:c.w,t});keep();
+ if(c.w==='k'&&live&&BEFEHL.test(t)){const t0=Date.now();setTimeout(()=>{if(live&&stLast<t0)steuern(null)},2500)}
  if(c.w==='c'&&/auswert|werte (jetzt |das )?aus|einen moment|mache (ich )?(das )?schon/i.test(t)&&live)setTimeout(()=>{if(live)auswerten()},2500)}
 function addDelta(w,d){if(!d)return;if(cur&&cur.w!==w)fin();if(!cur){const el=document.createElement('div');el.className='b '+w;$('#chat').appendChild(el);cur={w,t:'',el}}cur.t+=d;curRender()}
 function onLive(e){let m;try{m=JSON.parse(e.data)}catch(x){return}const ev=(m&&m.event&&m.event.type)?m.event:m,ty=String(ev.type||'');
  const txt=ev.delta||'',full=ev.transcript||ev.text||'';
  if(/input_transcript/.test(ty)){if(/delta/.test(ty))addDelta('k',txt);else if(full&&cur&&cur.w==='k'){cur.t=full;curRender();fin()}}
  else if(/output_transcript/.test(ty)){if(/delta/.test(ty)){addDelta('c',txt);setState('spricht','Klara spricht')}else if(full&&cur&&cur.w==='c'){cur.t=full;curRender();fin();setState('hoert','Gespräch läuft – einfach reden')}}
+ else if(ty==='session.delegation.created'){const id=ev.delegation&&ev.delegation.id;setTimeout(()=>steuern(id),700)}
  else if(ty==='session.started')setState('hoert','Gespräch läuft – einfach reden');
  else if(ty==='session.closed'&&live)stopLive('Gespräch beendet')}
-const LIVEREGEL='Wichtige Regeln: Kevin erzählt meist erst alles am Stück: lass ihn ausreden, unterbrich nie, warte nach jeder Pause kurz, ob er weiterspricht. Frag danach nur die Pflichtpunkte, die wirklich fehlen oder unklar sind – Gesagtes nie noch einmal abfragen. Stell keine Fragen, die nicht in der Pflichtpunkte-Liste stehen (z. B. keine Bäder oder Erdarbeiten bei einer Wärmepumpe). Auf „was ist noch offen?“ nenne die fehlenden Punkte kurz als Liste. Du hast keine Werkzeuge und kannst nichts im Hintergrund erledigen (keine Mails, kein Angebot, keine Auswertung). Sag nie „einen Moment“ oder „ich mache schon“. Lies Gesagtes nicht Punkt für Punkt vor: Nach einem langen Text von Kevin sag in einem Satz, wie viele Punkte noch fehlen, und frag dann nur die fehlenden einzeln ab. Wenn alles geklärt ist oder Kevin fertig sein will, sag genau: „Ich werte jetzt aus.“ Erkenne selbst, wenn Kevin etwas über dich, die App oder den Ablauf sagt statt über den Kunden (z. B. „frag das anders“, „das dauert zu lange“, „hier fehlt noch …“). Dann antworte nur kurz „Notiert.“, übernimm es nicht als Kundenangabe und mach mit dem nächsten Punkt weiter.\n\n';
+const LIVEREGEL='Wichtige Regeln: Kevin erzählt meist erst alles am Stück: lass ihn ausreden, unterbrich nie, warte nach jeder Pause kurz, ob er weiterspricht. Frag danach nur die Pflichtpunkte, die wirklich fehlen oder unklar sind – Gesagtes nie noch einmal abfragen. Stell keine Fragen, die nicht in der Pflichtpunkte-Liste stehen (z. B. keine Bäder oder Erdarbeiten bei einer Wärmepumpe). Auf „was ist noch offen?“ nenne die fehlenden Punkte kurz als Liste. Du kannst im Hintergrund die Liste „Anfragen und Aufgaben“ führen: neue Anfrage oder Aufgabe anlegen, Status, Frist oder „wartet auf“ ändern, als erledigt markieren, sagen was offen oder fällig ist. Will Kevin so etwas, gib es als Auftrag an die App weiter (Delegation), sag nur kurz „Mach ich.“ und sprich das Ergebnis, sobald es kommt, in einem Satz. Will Kevin nur etwas erledigen lassen, führe kein Aufnahme-Gespräch. Mails, Preise, Angebote und Bestellungen erledigst du nicht. Sag nie „einen Moment“ oder „ich mache schon“. Lies Gesagtes nicht Punkt für Punkt vor: Nach einem langen Text von Kevin sag in einem Satz, wie viele Punkte noch fehlen, und frag dann nur die fehlenden einzeln ab. Wenn alles geklärt ist oder Kevin fertig sein will, sag genau: „Ich werte jetzt aus.“ Erkenne selbst, wenn Kevin etwas über dich, die App oder den Ablauf sagt statt über den Kunden (z. B. „frag das anders“, „das dauert zu lange“, „hier fehlt noch …“). Dann antworte nur kurz „Notiert.“, übernimm es nicht als Kundenangabe und mach mit dem nächsten Punkt weiter.\n\n';
 async function startLive(){const {u,t}=cfg();if(!u){$('#setup').hidden=false;$('#u').focus();return}
  unlockAudio();setState('denkt','Verbinde mit Klara …');
  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
@@ -240,6 +252,34 @@ async function uebergabe(){const pad=n=>String(n).padStart(2,'0'),d=new Date(),f
   b.textContent='✓ Übergeben';bubble('c',j.hinweis||'Übergeben. Claude im Projekt Angebote holt die Anfrage ab („Klara abholen“).');LS.set('k-ueb-'+eintrag.id,'1')}
  catch(e){b.disabled=false;b.textContent='An Angebote übergeben';bubble('c','Übergabe ging nicht ('+e.message+'). Ich öffne „Teilen“ als Ersatz.');share()}}
 
+/* ===== Liste „Anfragen und Aufgaben“ (Make-Datenspeicher „Klara Eingang“, Wege „liste“ und „steuern“) ===== */
+let LISTE=[];try{LISTE=JSON.parse(LS.get('k-liste')||'[]')}catch(e){LISTE=[]}
+let ovT='offen';
+const ERL=/erledigt|übernommen|uebernommen|verloren|storniert/i;
+const pj=x=>{if(x&&typeof x==='object')return x;try{return JSON.parse(x)}catch(e){return{was:String(x||'')}}};
+function heute(){const d=new Date();d.setHours(0,0,0,0);return d}
+function amp(e,st){if(ERL.test(st||''))return'x';const f=e.frist&&/^\d{4}-\d{2}-\d{2}/.test(e.frist)?new Date(e.frist.slice(0,10)+'T00:00'):null;if(!f)return'x';const t=heute();if(f<t)return'r';if(f-t<=86400000)return'o';return'g'}
+const deD=s=>s&&/^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(8,10)+'.'+s.slice(5,7)+'.':'';
+function renderListe(){const L=LISTE.map(r=>({...r,e:pj(r.eintrag)})).filter(r=>ovT==='alle'||!ERL.test(r.status||''));
+ const ord={r:0,o:1,g:2,x:3};L.sort((a,b)=>ord[amp(a.e,a.status)]-ord[amp(b.e,b.status)]||String(a.e.frist||'9').localeCompare(String(b.e.frist||'9')));
+ document.querySelectorAll('#ovt button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===ovT)));
+ $('#ovl').innerHTML=L.length?L.slice(0,40).map(r=>{const e=r.e,a=amp(e,r.status);return`<div class="ov-i"><i class="${a}"></i><div><b>${esc(e.titel||String(e.was||'').split('\n')[0].slice(0,60)||'Anfrage')}</b><small>${esc([e.kunde,e.ort].filter(Boolean).join(' · ')||'Kunde offen')}</small><small>${esc([r.status||'neu',e.warte?'wartet auf '+e.warte:'',e.frist?'bis '+deD(e.frist):''].filter(Boolean).join(' · '))}</small></div></div>`}).join(''):'<p class="hint">Nichts offen.</p>'}
+async function ladeListe(){try{const j=await post({a:'liste'},1);if(j&&Array.isArray(j.liste)){LISTE=j.liste;LS.set('k-liste',JSON.stringify(LISTE.slice(0,200)))}}catch(e){if(!LISTE.length)$('#ovl').innerHTML='<p class="hint">Liste kommt nicht ('+esc(e.message)+').</p>';return}renderListe()}
+$('#ovr').onclick=()=>{$('#ovl').innerHTML='<p class="hint">Wird geladen …</p>';ladeListe()};
+$('#ovt').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;ovT=b.dataset.t;renderListe()};
+/* Auftrag ausführen: Klara (Live) delegiert, Make entscheidet und schreibt in den Datenspeicher */
+let stBusy=false,stLast=0;
+function liveSag(delId,txt){try{if(dc&&dc.readyState==='open')dc.send(JSON.stringify({type:'session.commentary.append',event_id:'ev'+Date.now(),delegation_id:delId||null,content:String(txt).slice(0,1500)}))}catch(e){}}
+async function steuern(delId){if(stBusy)return;stBusy=true;stLast=Date.now();fin();
+ const ks=verlauf.slice(-8).map(v=>(v.w==='k'?'Kevin: ':'Klara: ')+v.t).join('\n');
+ const li=LISTE.slice(0,60).map(r=>{const e=pj(r.eintrag);return r.key+' | '+(r.status||'neu')+' | '+JSON.stringify({titel:e.titel||'',kunde:e.kunde||'',ort:e.ort||'',frist:e.frist||'',warte:e.warte||'',gewerk:e.gewerk||'',was:String(e.was||'').slice(0,160)})}).join('\n');
+ const d=new Date(),pad=n=>String(n).padStart(2,'0');
+ try{const j=await post({a:'steuern',text:`Heute ist ${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} (${d.toLocaleDateString('de-DE',{weekday:'long'})}).\nAuftrag aus dem Gespräch (letzte Sätze):\n${ks}\n\nAktuelle Liste (key | status | eintrag):\n${li||'(leer)'}`});
+  const a=String(j&&j.antwort||'Erledigt.').trim();bubble('c','✓ '+a);liveSag(delId,a);await ladeListe()}
+ catch(e){const m='Das ging gerade nicht: '+e.message;bubble('c',m);liveSag(delId,'Das hat nicht geklappt, die Verbindung hakt.')}
+ stBusy=false}
+const BEFEHL=/\b(leg|lege|anlegen|notier|notiere|merk dir|setz|setze|markier|was ist (heute |morgen )?(fällig|offen|los)|was steht an|zeig|erledigt|wartet auf|frist)\b/i;
+
 /* Selbsttest: grün = alles bereit */
 async function selbsttest(){const L=$('#tl'),res=$('#tres');$('#test').hidden=false;L.innerHTML='';res.textContent='';let gut=true;
  const step=(n,f)=>{const li=document.createElement('li');li.textContent=n+' …';L.appendChild(li);return f().then(x=>{li.innerHTML=esc(n)+' <span class="ok">✓</span>'+(x?' <span class="hint">'+esc(x)+'</span>':'');return true}).catch(e=>{gut=false;li.innerHTML=esc(n)+' <span class="bad">✗</span> <span class="hint">'+esc(e.message||e)+'</span>';return false})};
@@ -258,7 +298,7 @@ let PTT=LS.get('k-ptt')==='1';const pttT=()=>{$('#pttT').textContent='Notfall-Kn
 const modeLbl=()=>{$('#mode').textContent='Modus: '+(MODE==='live'?'Live (OpenAI, freihändig)':'Klassisch (Make)')};modeLbl();$('#mode').onclick=()=>{if(live)return;MODE=MODE==='live'?'klassisch':'live';LS.set('k-mode',MODE);modeLbl()};
 const oaiLbl=()=>{$('#oai').textContent='Stimme: '+(OAI?'OpenAI (natürlich)':'iPhone')};oaiLbl();$('#oai').onclick=()=>{OAI=!OAI;LS.set('k-oai',OAI?'1':'0');oaiLbl()};
 if(!cfg().u)$('#setup').hidden=false;
-renderKat();verlauf.forEach(v=>bubble(v.w,v.t));renderStand();if(verlauf.length)$('#go').textContent='▶ Gespräch fortsetzen';
+renderKat();verlauf.forEach(v=>bubble(v.w,v.t));renderStand();renderListe();if(cfg().u)ladeListe();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cfg().u)ladeListe()});if(verlauf.length)$('#go').textContent='▶ Gespräch fortsetzen';
 }
 </script>
 </body>
