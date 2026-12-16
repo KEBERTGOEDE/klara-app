@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-/* Klara · Göde iPhone-App · Stand 16.12.2026 · Version 4 (V4: Liste „Anfragen und Aufgaben“, Klara steuert per Delegation, Wege liste/steuern) · vorher Version 3.1 · Andreas-Team (V2: Geräuschpegel, max. 30 s, Funkloch, Speichern · V3: Übergabe an Angebote (3.1: Fassung nur mit Kunden-Nr. für GitHub-Notweg), eigene Pflichtfragen aus dem Abgleich, Unterbrechen durch Sprechen)
+/* Klara · Göde iPhone-App · Stand 16.12.2026 · Version 5 (V5: Einrichtung per Link aus dem Angebote-Dashboard · V4: Liste „Anfragen und Aufgaben“, Klara steuert per Delegation, Wege liste/steuern) · vorher Version 3.1 · Andreas-Team (V2: Geräuschpegel, max. 30 s, Funkloch, Speichern · V3: Übergabe an Angebote (3.1: Fassung nur mit Kunden-Nr. für GitHub-Notweg), eigene Pflichtfragen aus dem Abgleich, Unterbrechen durch Sprechen)
    Freihändiges Gespräch: einmal „Gespräch starten“ tippen, danach hört Klara zu, antwortet mit Stimme und hört wieder zu.
    Sprache → Make-Webhook (Whisper + OpenAI, Verbindung „OpenAI Klara Göde“) → Antwort. Keine Schlüssel in dieser Datei. */
 :root{--petrol:#0e3a53;--tuerkis:#14b8c4;--blau:#0f7c9c;--hell:#e3f6f8;--tinte:#102a3a;--grau:#5c6f7d;--linie:#e6edf2;--grund:#fbfcfd;--karte:#fff;--rot:#e8261e;--gruen:#13a378;--gruenh:#e4f6ef;--orange:#ef8200;--orangeh:#fff3e3;--flamme:linear-gradient(135deg,#ff8a00,#e8261e)}
@@ -108,6 +108,8 @@ try{const s=JSON.parse(LS.get('k-gespraech')||'null');if(s&&Array.isArray(s.verl
 const keep=()=>LS.set('k-gespraech',JSON.stringify({art,verlauf,felder,offen,fertig,zus,fremd,hinw,am:new Date().toISOString()}));
 let live=false,state='bereit',stream=null,ctx=null,an=null,rec=null,chunks=[],speaking=false,busy=false,lock=null,voice=null;
 const cfg=()=>({u:LS.get('k-url')||'',t:LS.get('k-tok')||''});
+/* V5: Einrichtung per Link aus dem Angebote-Dashboard (#k=…, nur im Fragment, geht an keinen Server); danach Adresse bereinigen */
+const VOMDASH=(()=>{try{const h=location.hash.slice(1),q=new URLSearchParams(h);const k=q.get('k');if(k){const j=JSON.parse(decodeURIComponent(escape(atob(k.replace(/-/g,'+').replace(/_/g,'/')))));if(j&&/^https:\/\//.test(j.u||'')){LS.set('k-url',j.u);LS.set('k-tok',String(j.t||''));LS.set('k-mode','live')}}const d=q.get('live')==='1'||!!k;if(h)history.replaceState(null,'',location.pathname+location.search);return d}catch(e){return false}})();
 /* Pflichtfragen aus dem Repo (pflichtfragen.json liegt neben dieser Datei) */
 fetch('pflichtfragen.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{PF=j;renderKat()}).catch(()=>renderKat());
 function renderKat(){$('#kat').innerHTML=Object.entries(ARTEN).map(([k,n])=>`<button type="button" data-a="${k}" aria-pressed="${art===k}">${esc(n)}</button>`).join('')}
@@ -298,7 +300,7 @@ let PTT=LS.get('k-ptt')==='1';const pttT=()=>{$('#pttT').textContent='Notfall-Kn
 const modeLbl=()=>{$('#mode').textContent='Modus: '+(MODE==='live'?'Live (OpenAI, freihändig)':'Klassisch (Make)')};modeLbl();$('#mode').onclick=()=>{if(live)return;MODE=MODE==='live'?'klassisch':'live';LS.set('k-mode',MODE);modeLbl()};
 const oaiLbl=()=>{$('#oai').textContent='Stimme: '+(OAI?'OpenAI (natürlich)':'iPhone')};oaiLbl();$('#oai').onclick=()=>{OAI=!OAI;LS.set('k-oai',OAI?'1':'0');oaiLbl()};
 if(!cfg().u)$('#setup').hidden=false;
-renderKat();verlauf.forEach(v=>bubble(v.w,v.t));renderStand();renderListe();if(cfg().u)ladeListe();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cfg().u)ladeListe()});if(verlauf.length)$('#go').textContent='▶ Gespräch fortsetzen';
+renderKat();verlauf.forEach(v=>bubble(v.w,v.t));renderStand();renderListe();if(cfg().u)ladeListe();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cfg().u)ladeListe()});if(verlauf.length)$('#go').textContent='▶ Gespräch fortsetzen';if(VOMDASH&&cfg().u){$('#setup').hidden=true;const g=$('#go');g.textContent='🎙 Jetzt mit Klara sprechen';g.style.fontSize='22px';g.style.minHeight='72px';try{g.scrollIntoView({block:'center'})}catch(e){}}
 }
 </script>
 </body>
