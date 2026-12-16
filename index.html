@@ -109,7 +109,7 @@ const keep=()=>LS.set('k-gespraech',JSON.stringify({art,verlauf,felder,offen,fer
 let live=false,state='bereit',stream=null,ctx=null,an=null,rec=null,chunks=[],speaking=false,busy=false,lock=null,voice=null;
 const cfg=()=>({u:LS.get('k-url')||'',t:LS.get('k-tok')||''});
 /* V5: Einrichtung per Link aus dem Angebote-Dashboard (#k=…, nur im Fragment, geht an keinen Server); danach Adresse bereinigen */
-const VOMDASH=(()=>{try{const h=location.hash.slice(1),q=new URLSearchParams(h);const k=q.get('k');if(k){const j=JSON.parse(decodeURIComponent(escape(atob(k.replace(/-/g,'+').replace(/_/g,'/')))));if(j&&/^https:\/\//.test(j.u||'')){LS.set('k-url',j.u);LS.set('k-tok',String(j.t||''));LS.set('k-mode','live')}}const d=q.get('live')==='1'||!!k;if(h)history.replaceState(null,'',location.pathname+location.search);return d}catch(e){return false}})();
+const VOMDASH=(()=>{try{const h=location.hash.slice(1),q=new URLSearchParams(h);const k=q.get('k');if(k){const j=JSON.parse(decodeURIComponent(escape(atob(k.replace(/-/g,'+').replace(/_/g,'/')))));if(j&&/^https:\/\//.test(j.u||'')){LS.set('k-url',j.u);if(j.t)LS.set('k-tok',String(j.t));LS.set('k-mode','live')}}const d=q.get('live')==='1'||!!k;if(h)history.replaceState(null,'',location.pathname+location.search);return d}catch(e){return false}})();
 /* Pflichtfragen aus dem Repo (pflichtfragen.json liegt neben dieser Datei) */
 fetch('pflichtfragen.json',{cache:'no-store'}).then(r=>r.json()).then(j=>{PF=j;renderKat()}).catch(()=>renderKat());
 function renderKat(){$('#kat').innerHTML=Object.entries(ARTEN).map(([k,n])=>`<button type="button" data-a="${k}" aria-pressed="${art===k}">${esc(n)}</button>`).join('')}
